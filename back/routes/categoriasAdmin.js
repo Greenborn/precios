@@ -188,8 +188,13 @@ router.put('/put_one', async function (req, res) {
     const validacion = validar_payload(req.body, id_actual)
     if (validacion.error) return responder_err(res, validacion.error)
 
-    await global.knex('category').where({ id: id_actual })
-      .update({ name: validacion.name, root_category_id: validacion.root_category_id })
+    // category_alias guarda una copia del nombre de la categoria: se actualiza en la misma transaccion
+    await global.knex.transaction(async (trx) => {
+      await trx('category').where({ id: id_actual })
+        .update({ name: validacion.name, root_category_id: validacion.root_category_id })
+      await trx('category_alias').where({ category_id: id_actual })
+        .update({ category_name: validacion.name })
+    })
 
     categorias_cache.modificar(id_actual, { name: validacion.name, root_category_id: validacion.root_category_id })
     responder_ok(res, { message: 'Categoría actualizada correctamente' })

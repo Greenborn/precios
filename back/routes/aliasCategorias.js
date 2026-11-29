@@ -30,6 +30,13 @@ function limpiar_alias(texto) {
     .slice(0, 255)
 }
 
+// Nombre actual de la categoria, que se guarda en category_alias.category_name
+async function nombre_categoria(category_id) {
+  const cat = await global.knex('category').where({ id: category_id }).first('name')
+  if (!cat) throw new ErrorCrud(400, 'La categoría no existe', { category_id: 'No existe' })
+  return cat.name
+}
+
 // Valida y normaliza alias + category_id. En edicion, id_actual excluye el propio registro.
 async function validar_duplicado(category_id, alias, id_actual) {
   if (!alias) throw new ErrorCrud(400, 'El alias es obligatorio', { alias: 'Requerido' })
@@ -60,13 +67,15 @@ const crud = createCrudRouter({
     antesCrear: async (req, datos) => {
       const alias = limpiar_alias(datos.alias)
       await validar_duplicado(datos.category_id, alias, null)
-      return { ...datos, alias }
+      const category_name = await nombre_categoria(datos.category_id)
+      return { ...datos, alias, category_name }
     },
     antesEditar: async (req, datos, registro) => {
       const alias = datos.alias !== undefined ? limpiar_alias(datos.alias) : registro.alias
       const category_id = datos.category_id !== undefined ? datos.category_id : registro.category_id
       await validar_duplicado(category_id, alias, registro.id)
-      return { ...datos, ...(datos.alias !== undefined ? { alias } : {}) }
+      const category_name = await nombre_categoria(category_id)
+      return { ...datos, ...(datos.alias !== undefined ? { alias } : {}), category_name }
     },
     antesEliminar: async (req, registro) => {
       const en_indice = await global.knex('indices_precios').where({ category_alias_id: registro.id }).first()
@@ -155,7 +164,8 @@ router.post('/agrupados/crear', async function (req, res) {
   if (ids.length === 0) return res.status(400).send({ status: false, message: 'Seleccioná al menos una categoría' })
 
   try {
-    const categorias = await global.knex('category').whereIn('id', ids).select('id')
+    const categorias = await global.knex('category').whereIn('id', ids).select('id', 'name')
+    const nombre_de = new Map(categorias.map(c => [c.id, c.name]))
     if (categorias.length !== ids.length)
       return res.status(400).send({ status: false, message: 'Alguna categoría seleccionada no existe' })
 
@@ -174,7 +184,11 @@ router.post('/agrupados/crear', async function (req, res) {
 
     const trx = await global.knex.transaction()
     try {
-      await trx('category_alias').insert(nuevas.map(category_id => ({ category_id, alias: nombre })))
+      await trx('category_alias').insert(nuevas.map(category_id => ({
+        category_id,
+        alias: nombre,
+        category_name: nombre_de.get(category_id),
+      })))
       await trx.commit()
     } catch (error) {
       await trx.rollback()
