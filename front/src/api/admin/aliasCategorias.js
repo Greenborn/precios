@@ -37,3 +37,13 @@ export function get_categorias_de_alias(alias) {
 export function crear_alias_grupo(data) {
   return crudHttp.post(`${BASE}/agrupados/crear`, data)
 }
+
+// Jerarquia de alias: todos los alias con su alias padre (null = raiz)
+export function get_arbol_alias() {
+  return crudHttp.get(`${BASE}/agrupados/arbol`)
+}
+
+// Fija el alias padre de un alias (padre null = pasa a raiz)
+export function set_padre_alias(alias, padre) {
+  return crudHttp.put(`${BASE}/agrupados/padre`, { alias, padre })
+}

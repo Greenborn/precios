@@ -187,4 +187,74 @@ router.post('/agrupados/crear', async function (req, res) {
   }
 })
 
+// ---------------------------------------------------------------------------
+// Jerarquia de alias (tabla alias_categoria_padre, ver migracion 20261129120000).
+//   GET /agrupados/arbol                 todos los alias con su alias padre (null = raiz)
+//   PUT /agrupados/padre { alias, padre } fija el padre (padre null = pasa a raiz)
+// Permisos en middleware/Admin.js (alias_categorias.listar / editar).
+// ---------------------------------------------------------------------------
+router.get('/agrupados/arbol', async function (req, res) {
+  try {
+    const nombres = await global.knex('category_alias')
+      .select('alias')
+      .count({ cantidad: 'category_id' })
+      .groupBy('alias')
+      .orderBy('alias')
+    const padres = await global.knex('alias_categoria_padre').select('alias', 'padre')
+    const padre_de = new Map(padres.map(r => [r.alias, r.padre]))
+    const existentes = new Set(nombres.map(n => n.alias))
+    // Si el padre ya no tiene categorias asociadas, el alias queda en raiz
+    const rows = nombres.map(n => {
+      const p = padre_de.get(n.alias) || null
+      return { alias: n.alias, cantidad: Number(n.cantidad), padre: p && existentes.has(p) ? p : null }
+    })
+    return res.status(200).send({ status: true, rows })
+  } catch (error) {
+    console.log('[alias_categorias] Error en agrupados/arbol:', error)
+    return res.status(500).send({ status: false, message: 'Error al listar la jerarquía de alias' })
+  }
+})
+
+router.put('/agrupados/padre', async function (req, res) {
+  const alias_in = limpiar_alias(req.body?.alias)
+  const padre_in = limpiar_alias(req.body?.padre)
+  if (!alias_in) return res.status(400).send({ status: false, message: 'El alias es obligatorio' })
+
+  try {
+    const alias_row = await global.knex('category_alias').where({ alias: alias_in }).first('alias')
+    if (!alias_row) return res.status(404).send({ status: false, message: 'El alias no existe' })
+    const alias = alias_row.alias
+
+    if (!padre_in) {
+      await global.knex('alias_categoria_padre').where({ alias }).del()
+      return res.status(200).send({ status: true, alias, padre: null })
+    }
+
+    const padre_row = await global.knex('category_alias').where({ alias: padre_in }).first('alias')
+    if (!padre_row) return res.status(400).send({ status: false, message: 'El alias padre no existe' })
+    const padre = padre_row.alias
+    if (padre.toLowerCase() === alias.toLowerCase())
+      return res.status(400).send({ status: false, message: 'Un alias no puede ser padre de sí mismo' })
+
+    // Ciclo: subiendo desde el padre propuesto no puede aparecer el alias
+    const visitados = new Set()
+    let cursor = padre
+    while (cursor && !visitados.has(cursor.toLowerCase())) {
+      if (cursor.toLowerCase() === alias.toLowerCase())
+        return res.status(400).send({ status: false, message: 'Esa asignación crearía un ciclo en la jerarquía' })
+      visitados.add(cursor.toLowerCase())
+      const fila = await global.knex('alias_categoria_padre').where({ alias: cursor }).first('padre')
+      cursor = fila ? fila.padre : null
+    }
+
+    const existe = await global.knex('alias_categoria_padre').where({ alias }).first('alias')
+    if (existe) await global.knex('alias_categoria_padre').where({ alias }).update({ padre })
+    else await global.knex('alias_categoria_padre').insert({ alias, padre })
+    return res.status(200).send({ status: true, alias, padre })
+  } catch (error) {
+    console.log('[alias_categorias] Error en agrupados/padre:', error)
+    return res.status(500).send({ status: false, message: 'Error al guardar el alias padre' })
+  }
+})
+
 router.use(crud)

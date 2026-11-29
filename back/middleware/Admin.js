@@ -70,6 +70,8 @@ var paths = [
   { path: "/alias_categorias/agrupados/nombres", permisos: ["alias_categorias.listar"] },
   { path: "/alias_categorias/agrupados/categorias_de", permisos: ["alias_categorias.listar"] },
   { path: "/alias_categorias/agrupados/crear", permisos: ["alias_categorias.crear"] },
+  { path: "/alias_categorias/agrupados/arbol", permisos: ["alias_categorias.listar"] },
+  { path: "/alias_categorias/agrupados/padre", permisos: ["alias_categorias.editar"] },
   // Solo sesion aca: el permiso lo exige sso.requirePermission dentro del router CRUD
   { path: "/alias_categorias" },
   { path: "/alias_categorias/:id" },
