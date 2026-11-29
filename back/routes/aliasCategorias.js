@@ -91,13 +91,23 @@ const ALIAS_MAX = 255
 router.get('/agrupados/categorias', async function (req, res) {
   try {
     const search = String(req.query.search || '').trim()
-    const limit = Math.min(parseInt(req.query.limit) || 50, 200)
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100)
+    const page = Math.max(parseInt(req.query.page) || 1, 1)
     const sin_alias = String(req.query.sin_alias || '') === '1'
-    let q = global.knex('category').select('id', 'name').orderBy('name').limit(limit)
-    if (search) q = q.where('name', 'like', `%${search}%`)
-    if (sin_alias) q = q.whereNotIn('id', global.knex('category_alias').select('category_id'))
-    const rows = await q
-    return res.status(200).send({ status: true, rows })
+
+    // Mismos filtros para la pagina y para el total
+    const filtrar = (q) => {
+      if (search) q = q.where('name', 'like', `%${search}%`)
+      if (sin_alias) q = q.whereNotIn('id', global.knex('category_alias').select('category_id'))
+      return q
+    }
+    const total_row = await filtrar(global.knex('category')).count({ total: 'id' }).first()
+    const total = Number(total_row?.total || 0)
+    const rows = await filtrar(global.knex('category').select('id', 'name'))
+      .orderBy('name')
+      .limit(limit)
+      .offset((page - 1) * limit)
+    return res.status(200).send({ status: true, rows, total, page, limit })
   } catch (error) {
     console.log('[alias_categorias] Error en agrupados/categorias:', error)
     return res.status(500).send({ status: false, message: 'Error al buscar categorías' })

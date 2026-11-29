@@ -1,26 +1,31 @@
 <template>
   <AbmShell subtitle="Asociá un mismo alias a una o más categorías del catálogo.">
     <div class="alias-grid">
-      <!-- Columna 1: buscar y seleccionar categorias -->
+      <!-- Columna 1: buscar y seleccionar categorias (paginada) -->
       <section class="alias-col">
         <header class="alias-col__head">
           <span class="fw-semibold">1. Categorías</span>
           <span class="small text-muted">{{ seleccionadas.length }} seleccionada(s)</span>
         </header>
-        <div class="alias-col__body">
+
+        <!-- Filtros fijos arriba: no se desplazan con la lista -->
+        <div class="alias-col__filtros">
           <InputText
             v-model="busqueda"
             class="w-100 mb-2"
             placeholder="Buscar categoría por nombre..."
             aria-label="Buscar categoría por nombre"
             @input="on_busqueda" />
-          <label class="d-flex align-items-center gap-2 small mb-2">
-            <input type="checkbox" v-model="solo_sin_alias" @change="cargar_categorias" />
+          <label class="d-flex align-items-center gap-2 small mb-0">
+            <input type="checkbox" v-model="solo_sin_alias" @change="recargar_desde_inicio" />
             <span>Solo categorías sin alias</span>
           </label>
+        </div>
+
+        <div class="alias-col__body">
           <div v-if="cargando_categorias" class="p-2"><Skeleton :lines="4" /></div>
           <EmptyState v-else-if="categorias.length === 0" size="sm" icon="bi-tags"
-            title="Sin resultados" description="Probá con otro nombre." />
+            title="Sin resultados" description="Probá con otro nombre o quitá el filtro." />
           <template v-else>
             <label
               v-for="c in categorias"
@@ -31,7 +36,16 @@
             </label>
           </template>
         </div>
+
+        <!-- Paginacion y accion, fijas abajo -->
         <footer class="alias-col__foot">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <Button icon="pi-chevron-left" severity="secondary" text size="small"
+              ariaLabel="Página anterior" :disabled="cargando_categorias || pagina <= 1" @click="cambiar_pagina(pagina - 1)" />
+            <span class="small text-muted">Página {{ pagina }} de {{ total_paginas }} · {{ total }} categoría(s)</span>
+            <Button icon="pi-chevron-right" severity="secondary" text size="small"
+              ariaLabel="Página siguiente" :disabled="cargando_categorias || pagina >= total_paginas" @click="cambiar_pagina(pagina + 1)" />
+          </div>
           <Button
             label="Agregar alias"
             icon="pi-plus"
@@ -88,7 +102,7 @@
 </template>
 
 <script setup>
-  import { ref, onMounted, onBeforeUnmount } from 'vue'
+  import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import AliasNuevoModal from './AliasNuevoModal.vue'
   import { buscar_categorias, get_nombres_alias, get_categorias_de_alias } from '@/api/admin/aliasCategorias'
@@ -96,12 +110,17 @@
 
   const storeApp = AppStore()
 
+  const TAMANO_PAGINA = 20
+
   // Columna 1
   const busqueda = ref('')
-  const categorias = ref([])
-  const seleccionadas = ref([]) // { id, name }, se conserva aunque cambie la busqueda
-  const cargando_categorias = ref(false)
   const solo_sin_alias = ref(false)
+  const categorias = ref([])
+  const seleccionadas = ref([]) // { id, name }, se conserva al cambiar de pagina o de busqueda
+  const cargando_categorias = ref(false)
+  const pagina = ref(1)
+  const total = ref(0)
+  const total_paginas = computed(() => Math.max(1, Math.ceil(total.value / TAMANO_PAGINA)))
   let timer_busqueda = null
 
   // Columna 2
@@ -127,20 +146,39 @@
     try {
       const res = await buscar_categorias({
         search: busqueda.value.trim(),
-        limit: 100,
         sin_alias: solo_sin_alias.value ? 1 : 0,
+        page: pagina.value,
+        limit: TAMANO_PAGINA,
       })
       categorias.value = res?.rows || []
+      total.value = res?.total || 0
+      // Si la busqueda achico el total y la pagina quedo vacia, se vuelve a la ultima
+      if (pagina.value > total_paginas.value) {
+        pagina.value = total_paginas.value
+        return cargar_categorias()
+      }
     } catch (e) {
       console.error(e)
       categorias.value = []
+      total.value = 0
     }
     cargando_categorias.value = false
   }
 
+  function cambiar_pagina(nueva) {
+    if (nueva < 1 || nueva > total_paginas.value) return
+    pagina.value = nueva
+    cargar_categorias()
+  }
+
+  function recargar_desde_inicio() {
+    pagina.value = 1
+    cargar_categorias()
+  }
+
   function on_busqueda() {
     clearTimeout(timer_busqueda)
-    timer_busqueda = setTimeout(cargar_categorias, 300)
+    timer_busqueda = setTimeout(recargar_desde_inicio, 300)
   }
 
   async function cargar_alias() {
@@ -183,6 +221,7 @@
       cerrar: () => storeApp.ocultar_modal(code),
       guardado: async (alias) => {
         seleccionadas.value = []
+        await cargar_categorias()
         await cargar_alias()
         await seleccionar_alias(alias)
       },
@@ -210,7 +249,7 @@
     flex-direction: column;
     border: 1px solid var(--gb-border, #dee2e6);
     border-radius: 0.5rem;
-    min-height: 420px;
+    height: 560px;
     overflow: hidden;
   }
 
@@ -222,8 +261,14 @@
     border-bottom: 1px solid var(--gb-border, #dee2e6);
   }
 
+  .alias-col__filtros {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--gb-border, #dee2e6);
+  }
+
   .alias-col__body {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 0.5rem;
   }
@@ -235,7 +280,6 @@
 
   .alias-item {
     border-radius: 0.375rem;
-    cursor: default;
   }
 
   .alias-item:hover {
@@ -259,6 +303,10 @@
   @media (max-width: 991px) {
     .alias-grid {
       grid-template-columns: 1fr;
+    }
+    .alias-col {
+      height: auto;
+      min-height: 420px;
     }
   }
 </style>
