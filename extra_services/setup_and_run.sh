@@ -28,20 +28,30 @@ PYTHON_VERSION=$(python3 --version)
 echo "✓ Python encontrado: $PYTHON_VERSION"
 echo ""
 
-# Crear entorno virtual si no existe
-if [ ! -d "venv" ]; then
-    echo "📦 Creando entorno virtual..."
-    python3 -m venv venv
-    echo "✓ Entorno virtual creado"
-else
-    echo "✓ Entorno virtual ya existe"
-fi
-echo ""
+# Entorno virtual local: se usa siempre y se recrea si falta o está roto
+# (por ejemplo, si el proyecto se movió de carpeta y activate apunta a la ruta vieja)
+VENV_DIR="$SCRIPT_DIR/venv"
+VENV_PY="$VENV_DIR/bin/python"
 
-# Activar entorno virtual
-echo "🔌 Activando entorno virtual..."
-source venv/bin/activate
-echo "✓ Entorno virtual activado"
+venv_valido() {
+    [ -x "$VENV_PY" ] &&
+    grep -qF "$VENV_DIR" "$VENV_DIR/bin/activate" 2>/dev/null &&
+    "$VENV_PY" -c 'import sys; sys.exit(sys.prefix == sys.base_prefix)' 2>/dev/null &&
+    "$VENV_PY" -m pip --version &> /dev/null
+}
+
+if venv_valido; then
+    echo "✓ Entorno virtual ya existe"
+else
+    echo "📦 Entorno virtual inexistente o inválido, creándolo..."
+    rm -rf "$VENV_DIR"
+    if ! python3 -m venv "$VENV_DIR" || ! venv_valido; then
+        echo "❌ Error: no se pudo crear el entorno virtual en $VENV_DIR"
+        echo "   Instala el soporte con: sudo apt install python3-venv"
+        exit 1
+    fi
+    echo "✓ Entorno virtual creado"
+fi
 echo ""
 
 # Desactivar instalación en user site para evitar conflictos
@@ -49,7 +59,7 @@ export PIP_USER=false
 
 # Actualizar pip
 echo "⬆️  Actualizando pip..."
-python -m pip install --upgrade pip --quiet
+"$VENV_PY" -m pip install --upgrade pip --quiet
 echo "✓ pip actualizado"
 echo ""
 
@@ -66,7 +76,7 @@ PACKAGES=(
 
 for package in "${PACKAGES[@]}"; do
     echo "  - Instalando $package..."
-    python -m pip install "$package" --quiet
+    "$VENV_PY" -m pip install "$package" --quiet
 done
 
 echo "✓ Todas las dependencias instaladas"
@@ -95,8 +105,5 @@ echo ""
 echo "=================================================="
 echo ""
 
-# Ejecutar el script Python
-python3 actualizar_precios.py
-
-# Desactivar entorno virtual al terminar (normalmente no se llega aquí por el bucle infinito)
-deactivate
+# Ejecutar el script Python con el intérprete del entorno virtual
+"$VENV_PY" actualizar_precios.py

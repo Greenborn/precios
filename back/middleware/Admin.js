@@ -66,6 +66,10 @@ var paths = [
   { path: "/categorias/add_producto", permisos: ["categorias.editar"] },
   { path: "/categorias/remove_producto", permisos: ["categorias.editar"] },
   { path: "/alias_categorias/list", permisos: ["alias_categorias.listar"] },
+  { path: "/alias_categorias/agrupados/categorias", permisos: ["alias_categorias.listar"] },
+  { path: "/alias_categorias/agrupados/nombres", permisos: ["alias_categorias.listar"] },
+  { path: "/alias_categorias/agrupados/categorias_de", permisos: ["alias_categorias.listar"] },
+  { path: "/alias_categorias/agrupados/crear", permisos: ["alias_categorias.crear"] },
   // Solo sesion aca: el permiso lo exige sso.requirePermission dentro del router CRUD
   { path: "/alias_categorias" },
   { path: "/alias_categorias/:id" },

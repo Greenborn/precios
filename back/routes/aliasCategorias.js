@@ -78,4 +78,103 @@ const crud = createCrudRouter({
   logger: console,
 })
 
+// ---------------------------------------------------------------------------
+// Vista agrupada: un alias (nombre) se asocia a N categorias.
+//   GET  /agrupados/categorias?search=&limit=   categorias cuyo nombre contiene `search` (LIKE)
+//   GET  /agrupados/nombres                     alias distintos con cantidad de categorias
+//   GET  /agrupados/categorias_de?alias=        categorias asociadas a un alias
+//   POST /agrupados/crear { alias, category_ids[] }  crea el alias para todas las categorias
+// Permisos declarados en middleware/Admin.js (alias_categorias.listar / crear).
+// ---------------------------------------------------------------------------
+const ALIAS_MAX = 255
+
+router.get('/agrupados/categorias', async function (req, res) {
+  try {
+    const search = String(req.query.search || '').trim()
+    const limit = Math.min(parseInt(req.query.limit) || 50, 200)
+    const sin_alias = String(req.query.sin_alias || '') === '1'
+    let q = global.knex('category').select('id', 'name').orderBy('name').limit(limit)
+    if (search) q = q.where('name', 'like', `%${search}%`)
+    if (sin_alias) q = q.whereNotIn('id', global.knex('category_alias').select('category_id'))
+    const rows = await q
+    return res.status(200).send({ status: true, rows })
+  } catch (error) {
+    console.log('[alias_categorias] Error en agrupados/categorias:', error)
+    return res.status(500).send({ status: false, message: 'Error al buscar categorías' })
+  }
+})
+
+router.get('/agrupados/nombres', async function (req, res) {
+  try {
+    const rows = await global.knex('category_alias')
+      .select('alias')
+      .count({ cantidad: 'category_id' })
+      .groupBy('alias')
+      .orderBy('alias')
+    return res.status(200).send({ status: true, rows: rows.map(r => ({ alias: r.alias, cantidad: Number(r.cantidad) })) })
+  } catch (error) {
+    console.log('[alias_categorias] Error en agrupados/nombres:', error)
+    return res.status(500).send({ status: false, message: 'Error al listar alias' })
+  }
+})
+
+router.get('/agrupados/categorias_de', async function (req, res) {
+  try {
+    const alias = limpiar_alias(req.query.alias)
+    if (!alias) return res.status(200).send({ status: true, rows: [] })
+    const rows = await global.knex('category_alias')
+      .join('category', 'category.id', 'category_alias.category_id')
+      .where('category_alias.alias', alias)
+      .select('category_alias.id as id', 'category.id as category_id', 'category.name as name')
+      .orderBy('category.name')
+    return res.status(200).send({ status: true, rows })
+  } catch (error) {
+    console.log('[alias_categorias] Error en agrupados/categorias_de:', error)
+    return res.status(500).send({ status: false, message: 'Error al obtener categorías del alias' })
+  }
+})
+
+router.post('/agrupados/crear', async function (req, res) {
+  const alias = limpiar_alias(req.body?.alias)
+  const ids = Array.isArray(req.body?.category_ids)
+    ? [...new Set(req.body.category_ids.map(v => String(v).trim()).filter(Boolean))]
+    : []
+
+  if (!alias) return res.status(400).send({ status: false, message: 'El alias es obligatorio' })
+  if (alias.length > ALIAS_MAX) return res.status(400).send({ status: false, message: 'El alias es demasiado largo' })
+  if (ids.length === 0) return res.status(400).send({ status: false, message: 'Seleccioná al menos una categoría' })
+
+  try {
+    const categorias = await global.knex('category').whereIn('id', ids).select('id')
+    if (categorias.length !== ids.length)
+      return res.status(400).send({ status: false, message: 'Alguna categoría seleccionada no existe' })
+
+    // Si el alias ya existe (sin distinguir mayusculas) se usa el nombre guardado y
+    // solo se agregan las categorias que todavia no lo tienen.
+    const existente = await global.knex('category_alias').whereRaw('LOWER(alias) = ?', [alias.toLowerCase()]).first()
+    const nombre = existente ? existente.alias : alias
+    let nuevas = ids
+    if (existente) {
+      const ya = await global.knex('category_alias').where({ alias: nombre }).select('category_id')
+      const ya_ids = new Set(ya.map(r => r.category_id))
+      nuevas = ids.filter(id => !ya_ids.has(id))
+      if (nuevas.length === 0)
+        return res.status(409).send({ status: false, message: 'Todas las categorías seleccionadas ya tienen ese alias' })
+    }
+
+    const trx = await global.knex.transaction()
+    try {
+      await trx('category_alias').insert(nuevas.map(category_id => ({ category_id, alias: nombre })))
+      await trx.commit()
+    } catch (error) {
+      await trx.rollback()
+      throw error
+    }
+    return res.status(200).send({ status: true, alias: nombre, agregadas: nuevas.length, existente: !!existente })
+  } catch (error) {
+    console.log('[alias_categorias] Error en agrupados/crear:', error)
+    return res.status(500).send({ status: false, message: 'Error al crear el alias' })
+  }
+})
+
 router.use(crud)
