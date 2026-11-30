@@ -36,6 +36,8 @@ var paths = [
   { path: "/productos/importar_oferta", public: true },
   // Solo sesion
   { path: "/busqueda/sugerencias", public: true },
+  { path: "/busqueda/sugerencias_comercios", public: true },
+  { path: "/busqueda/sugerencias_direcciones", public: true },
   { path: "/productos/regenerar_price_today" },
   { path: "/productos/cargar_nuevo_precio" },
   { path: "/productos/cargar_precios_formulario" },

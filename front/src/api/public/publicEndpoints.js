@@ -19,6 +19,12 @@ export function busqueda( termino, paginado ) {
 export function sugerencias_busqueda( q ) {
   return request({ url: '/publico/busqueda/sugerencias?q='+encodeURIComponent(q), method: 'get' })
 }
+export function sugerencias_comercios( q ) {
+  return request({ url: '/publico/busqueda/sugerencias_comercios?q='+encodeURIComponent(q), method: 'get' })
+}
+export function sugerencias_direcciones( q, comercio ) {
+  return request({ url: '/publico/busqueda/sugerencias_direcciones?q='+encodeURIComponent(q)+'&comercio='+encodeURIComponent(comercio), method: 'get' })
+}
 export function busqueda_promociones( termino, paginado ) {
   return request({ url: '/publico/busqueda/promociones?'+params_busqueda(termino, paginado), method: 'get' })
 }

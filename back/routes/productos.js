@@ -399,10 +399,36 @@ async function resolver_producto_form(nombre_canonico, marca) {
     }
 }
 
-// Busca la empresa por nombre (case-insensitive) y su primera sucursal;
-// si no existe crea empresa+sucursal (patrón de routes/comercios.js) y
-// regenera diccionarios para que el comercio quede disponible en búsquedas.
-async function resolver_comercio_form(nombre_comercio) {
+const CARGA_FORMULARIO_MAX_DIRECCION = 200
+
+const normalizar_direccion = (texto) => String(texto || '').replace(/\s+/g, ' ').trim().toLowerCase()
+
+// Sucursal del comercio para la dirección indicada: la que ya la tenga; si no, la primera
+// sucursal sin dirección ni propietario (se le completa). Devuelve null si hay que crear otra.
+async function sucursal_por_direccion(enterprise_id, direccion) {
+    const sucursales = await global.knex('branch')
+        .where({ enterprise_id })
+        .whereNull('sin_local')
+        .orderBy('id', 'asc')
+    const direcciones = (s) => [s.address, [s.address_road, s.address_number].filter(Boolean).join(' ')]
+        .map(normalizar_direccion).filter(Boolean)
+
+    const buscada = normalizar_direccion(direccion)
+    const igual = sucursales.find((s) => direcciones(s).includes(buscada))
+    if (igual) return igual
+
+    const libre = sucursales.find((s) => s.propietario_id == null && !direcciones(s).length)
+    if (!libre) return null
+    await global.knex('branch').where({ id: libre.id }).update({ address: direccion })
+    await sincronizar_comercio(global.knex, { branch_id: libre.id })
+    return libre
+}
+
+// Busca la empresa por nombre (case-insensitive) y su sucursal: sin dirección, la primera;
+// con dirección (optativa), según sucursal_por_direccion. Si la empresa o la sucursal no
+// existen se crean (patrón de routes/comercios.js) y se actualizan los diccionarios para
+// que el comercio quede disponible en búsquedas.
+async function resolver_comercio_form(nombre_comercio, direccion = '') {
     try {
         const empresa = await global.knex('enterprice')
             .whereRaw('LOWER(name) = ?', [nombre_comercio.toLowerCase()])
@@ -410,14 +436,16 @@ async function resolver_comercio_form(nombre_comercio) {
 
         if (empresa) {
             // Nunca el local "sin local" de un usuario: si el comercio no tiene otro, se crea uno
-            let sucursal = await global.knex('branch')
-                .where({ enterprise_id: empresa.id })
-                .whereNull('sin_local')
-                .orderBy('id', 'asc')
-                .first()
+            let sucursal = direccion
+                ? await sucursal_por_direccion(empresa.id, direccion)
+                : await global.knex('branch')
+                    .where({ enterprise_id: empresa.id })
+                    .whereNull('sin_local')
+                    .orderBy('id', 'asc')
+                    .first()
             if (!sucursal) {
                 const [bid] = await global.knex('branch').insert({
-                    branch_name: empresa.name, enterprise_id: empresa.id
+                    branch_name: empresa.name, enterprise_id: empresa.id, address: direccion || null
                 })
                 sucursal = { id: Number(bid) }
                 await sincronizar_comercio(global.knex, { branch_id: sucursal.id })
@@ -429,7 +457,7 @@ async function resolver_comercio_form(nombre_comercio) {
         try {
             const [eid] = await trx('enterprice').insert({ name: nombre_comercio, active: true })
             const [bid] = await trx('branch').insert({
-                branch_name: nombre_comercio, enterprise_id: Number(eid)
+                branch_name: nombre_comercio, enterprise_id: Number(eid), address: direccion || null
             })
             await trx.commit()
 
@@ -491,6 +519,7 @@ router.put('/cargar_precios_formulario', async function (req, res) {
         }
 
         const COMERCIO = String(req.body?.comercio || '').trim()
+        const DIRECCION = String(req.body?.direccion || '').replace(/\s+/g, ' ').trim()
         const PRODUCTOS = Array.isArray(req.body?.productos) ? req.body.productos : []
 
         // Fechas "YYYY-MM-DD" se interpretan al mediodía local para evitar el
@@ -518,6 +547,12 @@ router.put('/cargar_precios_formulario', async function (req, res) {
             return
         }
 
+        if (DIRECCION.length > CARGA_FORMULARIO_MAX_DIRECCION){
+            const mensaje = `La dirección no puede superar los ${CARGA_FORMULARIO_MAX_DIRECCION} caracteres`
+            res.status(200).send({ stat: false, error: mensaje, errores: [{ campo: 'direccion', mensaje }] })
+            return
+        }
+
         // Rate limit por IP (mismo diccionario que la corrección de precios)
         let IP = req.header('x-forwarded-for')
         if (IP == undefined)
@@ -537,7 +572,7 @@ router.put('/cargar_precios_formulario', async function (req, res) {
             return
         }
 
-        const datos_comercio = await resolver_comercio_form(COMERCIO)
+        const datos_comercio = await resolver_comercio_form(COMERCIO, DIRECCION)
         if (!datos_comercio){
             res.status(200).send({ stat: false, error: "No se pudo registrar el comercio, reintente luego" })
             return

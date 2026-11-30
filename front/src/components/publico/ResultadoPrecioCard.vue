@@ -29,8 +29,8 @@
       <span v-if="resultado?.tipo != 'ALQUILER'">
         <Icon name="bi-shop" />
         <span><b>{{ resultado?.empresa?.name }}</b>
-          <template v-for="comercio in resultado?.locales" :key="comercio?.address_road + comercio?.address_number">
-            · {{ comercio?.address_road }} {{ comercio?.address_number }}
+          <template v-for="direccion in direcciones" :key="direccion">
+            · {{ direccion }}
           </template>
         </span>
       </span>
@@ -76,6 +76,16 @@ defineEmits(['estadisticas', 'corregir'])
 const esCorregible = computed(() => props.resultado?.tipo != 'ALQUILER' && props.resultado?.tipo != 'PROMO')
 // Solo se muestra si la API lo envía (no todos los endpoints lo incluyen)
 const variacion = computed(() => props.resultado?.porcentaje_aumento ?? props.resultado?.variacion ?? null)
+
+// `address` es la dirección en texto libre; los locales importados usan calle y número
+// Se muestra la del local del precio; si no viene en la lista, las de todo el comercio
+const direcciones = computed(() => {
+  const locales = props.resultado?.locales || []
+  const propio = locales.filter(l => Number(l?.id) === Number(props.resultado?.branch_id))
+  return [...new Set((propio.length ? propio : locales)
+    .map(l => l?.address || [l?.address_road, l?.address_number].filter(Boolean).join(' '))
+    .filter(Boolean))]
+})
 
 const nombreResaltado = computed(() => resaltarTerminos(props.resultado?.name, props.termino))
 </script>

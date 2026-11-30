@@ -204,6 +204,65 @@ router.get('/sugerencias', function (req, res) {
   }
 })
 
+// Autocompletado del formulario de carga comunitaria (comercio y dirección), desde los
+// diccionarios en memoria. Los comercios sin sucursales publicables (p. ej. los "sin local"
+// de un usuario) no se sugieren.
+const LIMITE_SUGERENCIAS_COMERCIO = 8
+
+function comercios_sugeribles() {
+  return Object.values(global.enterprice_diccio)
+    .map((e) => ({ nombre: e.name, locales: global.branch_enterprice_diccio[Number(e.id)] || [] }))
+    .filter((c) => c.nombre && c.locales.length)
+}
+
+// Textos distintos que contienen todas las palabras de q; primero los que empiezan con q
+function filtrar_sugerencias(textos, q) {
+  const buscado = busqueda_productos.normalizar(q)
+  const palabras = buscado.split(' ').filter(Boolean)
+  const vistos = new Map()
+  for (const texto of textos) {
+    const clave = busqueda_productos.normalizar(texto)
+    if (clave && !vistos.has(clave) && palabras.every((p) => clave.includes(p)))
+      vistos.set(clave, { texto, empieza: clave.startsWith(buscado) })
+  }
+  return [...vistos.values()]
+    .sort((a, b) => (b.empieza - a.empieza) || a.texto.localeCompare(b.texto))
+    .slice(0, LIMITE_SUGERENCIAS_COMERCIO)
+    .map((v) => v.texto)
+}
+
+const direcciones_de = (comercios) => comercios.flatMap((c) => c.locales)
+  .map((l) => l.address || [l.address_road, l.address_number].filter(Boolean).join(' '))
+  .filter(Boolean)
+
+router.get('/sugerencias_comercios', function (req, res) {
+  try {
+    const q = String(req.query?.q || '').trim()
+    if (q.length < 2) return res.status(200).send({ stat: true, items: [] })
+    res.status(200).send({ stat: true, items: filtrar_sugerencias(comercios_sugeribles().map((c) => c.nombre), q) })
+  } catch (error) {
+    console.log(error)
+    res.status(200).send({ stat: false, items: [] })
+  }
+})
+
+// Con un comercio existente se sugieren sus direcciones (aun sin texto); si ninguna coincide
+// o el comercio no existe, las de todos los comercios a partir de 3 caracteres.
+router.get('/sugerencias_direcciones', function (req, res) {
+  try {
+    const q = String(req.query?.q || '').trim()
+    const comercio = String(req.query?.comercio || '').trim().toLowerCase()
+    const todos = comercios_sugeribles()
+    const propios = todos.filter((c) => c.nombre.toLowerCase() === comercio)
+    let items = filtrar_sugerencias(direcciones_de(propios), q)
+    if (!items.length && q.length >= 3) items = filtrar_sugerencias(direcciones_de(todos), q)
+    res.status(200).send({ stat: true, items })
+  } catch (error) {
+    console.log(error)
+    res.status(200).send({ stat: false, items: [] })
+  }
+})
+
 router.get('/precios', async function (req, res) {
   try {
     let product_name = utils.limpiarTexto(String(req?.query?.product_name || ''))

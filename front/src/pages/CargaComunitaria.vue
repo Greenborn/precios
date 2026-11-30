@@ -28,13 +28,17 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-7">
                         <label for="name_enterprise" class="form-label fw-semibold">Nombre del comercio <span class="text-danger" aria-hidden="true">*</span></label>
-                        <input type="text" class="form-control" v-model="datos_formulario.comercio" id="name_enterprise" aria-describedby="nameEnterpriseHelp" placeholder="Supermercado ..." required>
+                        <InputSugerencias v-model="datos_formulario.comercio" :buscar="buscar_comercios" id="name_enterprise" aria-describedby="nameEnterpriseHelp" placeholder="Supermercado ..." required />
                         <small id="nameEnterpriseHelp" class="form-text gb-text-muted">Si el comercio no existe se creará automáticamente</small>
                     </div>
                     <div class="col-12 col-md-5">
                         <label for="fecha_carga" class="form-label fw-semibold">Fecha</label>
                         <input type="date" class="form-control" v-model="datos_formulario.fecha" id="fecha_carga" :max="dia_desde_hoy(1)" aria-describedby="fechaHelp">
                         <small id="fechaHelp" class="form-text gb-text-muted">Solo las fechas de hoy y ayer se muestran en el buscador</small>
+                    </div>
+                    <div class="col-12">
+                        <label for="address_enterprise" class="form-label fw-semibold">Dirección del comercio <span class="fw-normal gb-text-muted">(optativa)</span></label>
+                        <InputSugerencias v-model="datos_formulario.direccion" :buscar="buscar_direcciones" id="address_enterprise" maxlength="200" placeholder="Calle y número" :min="0" />
                     </div>
                 </div>
             </Card>
@@ -100,7 +104,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import PublicTopBar from "../components/publico/PublicTopBar.vue";
 import PublicFooter from "../components/publico/PublicFooter.vue";
-import { cargar_precios_formulario } from '../api/public/publicEndpoints'
+import InputSugerencias from "../components/genericos/InputSugerencias.vue";
+import { cargar_precios_formulario, sugerencias_comercios, sugerencias_direcciones } from '../api/public/publicEndpoints'
 import { getToken, getUserInfo, setUserInfo } from '../utils/auth'
 import { validar_precio } from '../utils/precio'
 import { dia_desde_hoy, es_fecha_futura, MENSAJE_FECHA_FUTURA } from '../utils/fecha'
@@ -111,11 +116,16 @@ const router = useRouter()
 
 const datos_formulario = ref({
     "comercio":"",
+    "direccion":"",
     "fecha": dia_desde_hoy(),
     "productos": [
         { nombre: "", marca: "", presentacion: "", precio: "" }
     ]
 })
+
+// ---- Autocompletado ----
+const buscar_comercios = async (q) => (await sugerencias_comercios(q))?.items
+const buscar_direcciones = async (q) => (await sugerencias_direcciones(q, datos_formulario.value.comercio.trim()))?.items
 
 // ---- UI ----
 const enviando = ref(false)
@@ -203,6 +213,7 @@ async function enviar(){
     mensajeExito.value = ''
     let res = await cargar_precios_formulario({
         comercio: datos_formulario.value.comercio.trim(),
+        direccion: datos_formulario.value.direccion.trim(),
         fecha: datos_formulario.value.fecha,
         productos: productos_validos
     })
@@ -218,6 +229,7 @@ async function enviar(){
 
         datos_formulario.value = {
             "comercio":"",
+            "direccion":"",
             "fecha": dia_desde_hoy(),
             "productos": [
                 { nombre: "", marca: "", presentacion: "", precio: "" }
