@@ -58,8 +58,8 @@ async function llamar(cfg) {
   return res?.data ?? res
 }
 
-export function get_nombres_alias() {
-  return llamar({ url: '/alias_productos/agrupados/nombres', method: 'get' })
+export function get_nombres_alias(params) {
+  return llamar({ url: '/alias_productos/agrupados/nombres', method: 'get', params })
 }
 
 export function get_productos_de_alias(alias) {
@@ -80,4 +80,8 @@ export function eliminar_alias(alias) {
 
 export function renombrar_alias(alias, nuevo, unir = false) {
   return llamar({ url: '/alias_productos/agrupados/renombrar', method: 'post', data: { alias, nuevo, unir } })
+}
+
+export function unir_alias(aliases, nuevo) {
+  return llamar({ url: '/alias_productos/agrupados/unir', method: 'post', data: { aliases, nuevo } })
 }

@@ -58,6 +58,8 @@
         <header class="alias-col__head">
           <span class="fw-semibold">2. Alias</span>
           <div class="d-flex align-items-center gap-1">
+            <Button v-if="aliases_marcados.length >= 2" icon="pi-link" severity="warning" size="small"
+              :label="`Unir (${aliases_marcados.length})`" ariaLabel="Unir alias seleccionados" @click="abrir_unir" />
             <template v-if="alias_sel">
               <Button icon="pi-pencil" severity="secondary" text rounded size="small"
                 ariaLabel="Renombrar alias seleccionado" title="Renombrar" @click="abrir_renombrar" />
@@ -73,29 +75,46 @@
             v-model="filtro_alias"
             class="w-100"
             placeholder="Filtrar alias por nombre..."
-            aria-label="Filtrar alias por nombre" />
+            aria-label="Filtrar alias por nombre"
+            @input="on_filtro_alias" />
         </div>
 
         <div class="alias-col__body">
           <div v-if="cargando_alias" class="p-2"><Skeleton :lines="4" /></div>
           <EmptyState v-else-if="aliases.length === 0" size="sm" icon="bi-bookmarks"
             title="Sin alias" description="Seleccioná productos y agregá el primero." />
-          <EmptyState v-else-if="aliases_filtrados.length === 0" size="sm" icon="bi-search"
-            title="Sin resultados" description="Probá con otro nombre de alias." />
           <template v-else>
-            <button
-              v-for="a in aliases_filtrados"
+            <div
+              v-for="a in aliases"
               :key="a.alias"
-              type="button"
-              class="alias-item alias-item--btn d-flex align-items-center justify-content-between px-2 py-1"
-              :class="{ 'alias-item--activo': alias_sel === a.alias }"
-              :aria-pressed="alias_sel === a.alias"
-              @click="seleccionar_alias(a.alias)">
-              <span>{{ a.alias }}</span>
-              <span class="badge text-bg-secondary">{{ a.cantidad }}</span>
-            </button>
+              class="alias-item d-flex align-items-center gap-2 px-2 py-1"
+              :class="{ 'alias-item--activo': alias_sel === a.alias }">
+              <input
+                type="checkbox"
+                :checked="alias_marcado(a.alias)"
+                :aria-label="`Marcar alias ${a.alias}`"
+                @change="alternar_alias_marcado(a.alias)" />
+              <button
+                type="button"
+                class="alias-item--btn d-flex flex-grow-1 align-items-center justify-content-between gap-2"
+                :aria-pressed="alias_sel === a.alias"
+                @click="seleccionar_alias(a.alias)">
+                <span class="text-truncate">{{ a.alias }}</span>
+                <span class="badge text-bg-secondary">{{ a.cantidad }}</span>
+              </button>
+            </div>
           </template>
         </div>
+
+        <footer class="alias-col__foot">
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <Button icon="pi-chevron-left" severity="secondary" text size="small"
+              ariaLabel="Página anterior de alias" :disabled="cargando_alias || pagina_alias <= 1" @click="cambiar_pagina_alias(pagina_alias - 1)" />
+            <span class="small text-muted">Página {{ pagina_alias }} de {{ total_paginas_alias }} · {{ total_alias }} alias</span>
+            <Button icon="pi-chevron-right" severity="secondary" text size="small"
+              ariaLabel="Página siguiente de alias" :disabled="cargando_alias || pagina_alias >= total_paginas_alias" @click="cambiar_pagina_alias(pagina_alias + 1)" />
+          </div>
+        </footer>
       </section>
 
       <!-- Columna 3: productos del alias seleccionado -->
@@ -124,6 +143,7 @@
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import AliasNuevoProductoModal from './AliasNuevoProductoModal.vue'
   import AliasRenombrarModal from '@/components/admin/abmAliasCategorias/AliasRenombrarModal.vue'
+  import AliasUnirModal from './AliasUnirModal.vue'
   import {
     buscar_productos_agrupados,
     get_nombres_alias,
@@ -136,6 +156,7 @@
   const storeApp = AppStore()
 
   const TAMANO_PAGINA = 20
+  const TAMANO_PAGINA_ALIAS = 50
 
   // Columna 1
   const busqueda = ref('')
@@ -149,15 +170,16 @@
   let timer_busqueda = null
 
   // Columna 2
+  // Se pagina y filtra en el servidor: hay cientos de miles de alias
   const aliases = ref([])
   const cargando_alias = ref(false)
   const filtro_alias = ref('')
   const alias_sel = ref(null)
-  const aliases_filtrados = computed(() => {
-    const q = filtro_alias.value.trim().toLowerCase()
-    if (!q) return aliases.value
-    return aliases.value.filter(a => a.alias.toLowerCase().includes(q))
-  })
+  const aliases_marcados = ref([]) // nombres de alias marcados para unir (pueden no estar en la pagina actual)
+  const pagina_alias = ref(1)
+  const total_alias = ref(0)
+  const total_paginas_alias = computed(() => Math.max(1, Math.ceil(total_alias.value / TAMANO_PAGINA_ALIAS)))
+  let timer_filtro_alias = null
 
   // Columna 3
   const productos_de_alias = ref([])
@@ -214,14 +236,64 @@
   async function cargar_alias() {
     cargando_alias.value = true
     try {
-      const res = await get_nombres_alias()
+      const res = await get_nombres_alias({
+        search: filtro_alias.value.trim(),
+        page: pagina_alias.value,
+        limit: TAMANO_PAGINA_ALIAS,
+      })
       aliases.value = res?.rows || []
-      if (alias_sel.value && !aliases.value.some(a => a.alias === alias_sel.value)) deseleccionar_alias()
+      total_alias.value = res?.total || 0
+      if (pagina_alias.value > total_paginas_alias.value) {
+        pagina_alias.value = total_paginas_alias.value
+        return cargar_alias()
+      }
     } catch (e) {
       console.error(e)
       aliases.value = []
+      total_alias.value = 0
     }
     cargando_alias.value = false
+  }
+
+  function cambiar_pagina_alias(nueva) {
+    if (nueva < 1 || nueva > total_paginas_alias.value) return
+    pagina_alias.value = nueva
+    cargar_alias()
+  }
+
+  function alias_marcado(nombre) {
+    return aliases_marcados.value.includes(nombre)
+  }
+
+  function alternar_alias_marcado(nombre) {
+    if (alias_marcado(nombre)) aliases_marcados.value = aliases_marcados.value.filter(a => a !== nombre)
+    else aliases_marcados.value = [...aliases_marcados.value, nombre]
+  }
+
+  function abrir_unir() {
+    const seleccion = [...aliases_marcados.value]
+    if (seleccion.length < 2) {
+      storeApp.mostrar_alerta('Seleccioná al menos dos alias para unir')
+      return
+    }
+    const { code } = storeApp.mostrar_modal(AliasUnirModal, `Unir ${seleccion.length} alias`, {
+      aliases: seleccion,
+      cerrar: () => storeApp.ocultar_modal(code),
+      guardado: async (nuevo) => {
+        aliases_marcados.value = []
+        deseleccionar_alias()
+        await cargar_alias()
+        await seleccionar_alias(nuevo)
+      },
+    })
+  }
+
+  function on_filtro_alias() {
+    clearTimeout(timer_filtro_alias)
+    timer_filtro_alias = setTimeout(() => {
+      pagina_alias.value = 1
+      cargar_alias()
+    }, 300)
   }
 
   // Limpia la seleccion de alias y su columna 3 (tras eliminar o renombrar)
@@ -302,7 +374,10 @@
     cargar_alias()
   })
 
-  onBeforeUnmount(() => clearTimeout(timer_busqueda))
+  onBeforeUnmount(() => {
+    clearTimeout(timer_busqueda)
+    clearTimeout(timer_filtro_alias)
+  })
 </script>
 
 <style scoped>
