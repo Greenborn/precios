@@ -209,15 +209,18 @@ exports.busqueda = async function( termino, limit = -1 ) {
 }
 
 // Palabras vacías comunes en español: no aportan a la búsqueda y se descartan
+// (con y sin no están en la lista: sí cuentan como términos)
 const PALABRAS_VACIAS = new Set(['de','del','el','la','los','las','un','una','unos','unas',
-  'y','o','u','e','a','al','en','con','sin','por','para','su','sus','lo','que','se'])
+  'y','o','u','e','a','al','en','por','para','su','sus','lo','que','se'])
 const MAX_PALABRAS_BUSQUEDA = 5
 
 // Divide el término en palabras normalizadas, sin repetir, sin vacías y con tope.
 // Si tras filtrar no queda ninguna, se usan las palabras del término completo.
-function tokenizar(termino) {
+// quitar_vacias=false: se usan todas las palabras (buscador de alias).
+function tokenizar(termino, quitar_vacias = true) {
     const unicas = [...new Set(normalizar(termino).split(' ').filter(p => p.length > 0))]
     if (unicas.length === 0) return []
+    if (!quitar_vacias) return unicas.slice(0, MAX_PALABRAS_BUSQUEDA)
     const sin_vacias = unicas.filter(p => !PALABRAS_VACIAS.has(p))
     const base = sin_vacias.length > 0 ? sin_vacias : unicas
     return base.slice(0, MAX_PALABRAS_BUSQUEDA)

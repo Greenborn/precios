@@ -102,7 +102,7 @@
                 class="alias-item--btn d-flex flex-grow-1 align-items-center justify-content-between gap-2"
                 :aria-pressed="alias_sel === a.alias"
                 @click="seleccionar_alias(a.alias)">
-                <span class="text-truncate" v-html="resaltarTerminos(a.alias, filtro_aplicado)"></span>
+                <span class="text-truncate" v-html="resaltarTerminos(a.alias, filtro_aplicado, false)"></span>
                 <span class="badge text-bg-secondary">{{ a.cantidad }}</span>
               </button>
             </div>

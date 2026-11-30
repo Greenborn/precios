@@ -39,7 +39,13 @@ describe('tokenizar', () => {
         assert.deepEqual(bp.tokenizar('  AZÚCAR   Ledesma-1kg '), ['azucar', 'ledesma', '1kg'])
     })
     test('descarta palabras vacías del español', () => {
-        assert.deepEqual(bp.tokenizar('leche de almendras con vainilla'), ['leche', 'almendras', 'vainilla'])
+        assert.deepEqual(bp.tokenizar('leche de almendras con vainilla'), ['leche', 'almendras', 'con', 'vainilla'])
+    })
+    test('sin y con son términos, no palabras vacías', () => {
+        assert.deepEqual(bp.tokenizar('leche sin lactosa'), ['leche', 'sin', 'lactosa'])
+    })
+    test('quitar_vacias=false conserva todas las palabras', () => {
+        assert.deepEqual(bp.tokenizar('leche de la', false), ['leche', 'de', 'la'])
     })
     test('si todas son vacías usa el término completo', () => {
         assert.deepEqual(bp.tokenizar('de la y'), ['de', 'la', 'y'])

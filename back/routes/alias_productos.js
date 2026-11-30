@@ -289,7 +289,7 @@ router.get('/agrupados/nombres', async function (req, res) {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200)
     const page = Math.max(parseInt(req.query.page) || 1, 1)
 
-    const palabras = tokenizar(search)
+    const palabras = tokenizar(search, false)
     // Un termino sin palabras utiles (solo simbolos) no encuentra nada, como en el principal
     if (search && !palabras.length)
       return responder_ok(res, paginar ? { rows: [], total: 0, page, limit } : { rows: [] })

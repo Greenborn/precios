@@ -3,8 +3,9 @@
 // reglas de normalización y palabras vacías, para marcar solo lo que la búsqueda usó.
 // Escapa el texto antes de marcar: el resultado es seguro para v-html.
 
+// con y sin no son palabras vacías
 const PALABRAS_VACIAS = new Set(['de','del','el','la','los','las','un','una','unos','unas',
-  'y','o','u','e','a','al','en','con','sin','por','para','su','sus','lo','que','se'])
+  'y','o','u','e','a','al','en','por','para','su','sus','lo','que','se'])
 const MAX_PALABRAS = 5
 
 // Variantes con y sin tilde/diéresis para que "cafe" marque "café" y viceversa
@@ -19,9 +20,10 @@ function normalizar(texto) {
     .replace(/\s+/g, ' ').trim()
 }
 
-function tokenizar(termino) {
+function tokenizar(termino, quitar_vacias = true) {
   const unicas = [...new Set(normalizar(termino).split(' ').filter(p => p.length > 0))]
   if (unicas.length === 0) return []
+  if (!quitar_vacias) return unicas.slice(0, MAX_PALABRAS)
   const sin_vacias = unicas.filter(p => !PALABRAS_VACIAS.has(p))
   return (sin_vacias.length > 0 ? sin_vacias : unicas).slice(0, MAX_PALABRAS)
 }
@@ -43,9 +45,9 @@ function patronPalabra(palabra) {
   }).join('')
 }
 
-export function resaltarTerminos(texto, termino) {
+export function resaltarTerminos(texto, termino, quitar_vacias = true) {
   if (typeof texto !== 'string') return ''
-  const palabras = tokenizar(termino)
+  const palabras = tokenizar(termino, quitar_vacias)
   if (palabras.length === 0) return escapeHtml(texto)
 
   // Las más largas primero, para que "coca cola" gane sobre "cola" dentro del alternado
