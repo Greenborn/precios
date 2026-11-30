@@ -1283,6 +1283,199 @@ El script lee `back/.env`, hashea la contraseña con **bcrypt** (mismo esquema q
 
 ---
 
+## 🧩 Alias agrupados (admin)
+
+Un **alias** es un nombre de agrupación que puede pertenecer a N categorías (`category_alias`, rutas `/admin/alias_categorias/*`) o a N productos (`alias_productos`, rutas `/admin/alias_productos/*`). Las acciones de esta sección operan sobre **todas las filas** de un alias.
+
+**Headers** (todos los endpoints):
+
+```http
+Content-Type: application/json
+x-api-key: <token>            (o Authorization: Bearer <token>)
+```
+
+**Autorización**: `check_roles` (`middleware/Admin.js`). Sin token válido → **401**. Token válido sin el permiso de la ruta → **403**. Los permisos son los declarados en `middleware/Admin.js`.
+
+**Normalización del alias**: se quitan saltos de línea y tabulaciones, se colapsan espacios y se recorta. Máximo 255 caracteres en categorías y 1024 en productos. Las coincidencias de nombre son **sin distinguir mayúsculas**.
+
+### Alias de categorías
+
+Respuestas de éxito y errores de validación con `status` (boolean) y `message`. Errores no controlados: **500** `{ status: false, message }`.
+
+| Endpoint | Método | Permiso | Descripción |
+|----------|--------|---------|-------------|
+| `/admin/alias_categorias/agrupados/eliminar` | POST | `alias_categorias.eliminar` | Borra el alias de todas sus categorías |
+| `/admin/alias_categorias/agrupados/renombrar` | POST | `alias_categorias.editar` | Renombra el alias; si el nuevo nombre ya existe, responde 409 salvo que se envíe `unir: true` |
+
+#### POST /admin/alias_categorias/agrupados/eliminar
+
+**Body**:
+```json
+{ "alias": "Azúcar" }
+```
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `alias` | string | Sí | Nombre del alias a eliminar |
+
+**Respuesta 200**:
+```json
+{ "status": true, "alias": "Azúcar", "eliminadas": 2 }
+```
+
+**Errores**:
+- **400** `{ "status": false, "message": "El alias es obligatorio" }` — alias vacío.
+- **401** / **403** — sin sesión o sin permiso `alias_categorias.eliminar`.
+- **404** `{ "status": false, "message": "El alias no existe" }`.
+- **409** `{ "status": false, "message": "No se puede eliminar: el alias está siendo usado por un índice de precios" }` — alguna fila está en `indices_precios.category_alias_id`. Nada se borra (transacción).
+- **500** `{ "status": false, "message": "Error al eliminar el alias" }`.
+
+Efecto: borra las filas de `category_alias` del alias y su entrada en `alias_categoria_padre`; los hijos del alias quedan en raíz.
+
+#### POST /admin/alias_categorias/agrupados/renombrar
+
+**Body**:
+```json
+{ "alias": "Azúcar", "nuevo": "Azucar refinada", "unir": false }
+```
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `alias` | string | Sí | Alias actual |
+| `nuevo` | string | Sí | Nuevo nombre |
+| `unir` | boolean | No | `true` para unir con el alias existente que tenga ese nombre (default `false`) |
+
+**Respuesta 200 (renombre simple, sin colisión)**:
+```json
+{ "status": true, "alias": "Azucar refinada", "unido": false }
+```
+
+**Respuesta 200 (unión, `unir: true`)**: el nombre que queda es el del **destino**, no el de `nuevo`.
+```json
+{ "status": true, "alias": "Azúcar refinada", "unido": true, "categorias_movidas": 1, "categorias_repetidas": 1 }
+```
+
+Reglas de la unión:
+- Las categorías que el destino ya tenía se descartan del origen; sus `indices_precios` pasan a la fila del destino de esa misma categoría.
+- Las categorías nuevas del origen se reasignan al destino.
+- La jerarquía (`alias_categoria_padre`): el destino conserva su padre y los hijos del origen pasan al destino.
+
+**Errores**:
+- **400** `{ "status": false, "message": "El alias y el nuevo nombre son obligatorios" }` — falta `alias` o `nuevo`.
+- **400** `{ "status": false, "message": "La unión crearía un ciclo en la jerarquía de alias" }` — la unión haría que el destino quede dentro del subárbol del origen (o viceversa). Nada se modifica.
+- **401** / **403** — sin sesión o sin permiso `alias_categorias.editar`.
+- **404** `{ "status": false, "message": "El alias no existe" }`.
+- **409** `ALIAS_EXISTE` — `nuevo` ya existe (sin distinguir mayúsculas, distinto del origen) y no se envió `unir: true`:
+```json
+{
+  "status": false,
+  "code": "ALIAS_EXISTE",
+  "existente": "Azucar refinada",
+  "message": "Ya existe un alias con ese nombre. ¿Querés unirlos?"
+}
+```
+- **500** `{ "status": false, "message": "Error al renombrar el alias" }`.
+
+### Alias de productos
+
+Respuestas con el contrato del front: éxito `{ "stat": true, "data": {...} }`; error `{ "stat": false, "text": "..." }`. **Importante**: los errores de negocio (validación, no existe, `ALIAS_EXISTE`) responden **HTTP 200** con `stat: false`; el código HTTP solo se usa para errores de autorización (401/403).
+
+| Endpoint | Método | Permiso | Descripción |
+|----------|--------|---------|-------------|
+| `/admin/alias_productos/agrupados/nombres` | GET | `alias.ver` | Alias distintos con cantidad de productos |
+| `/admin/alias_productos/agrupados/productos_de` | GET | `alias.ver` | Productos asociados a un alias |
+| `/admin/alias_productos/agrupados/productos` | GET | `alias.ver` | Productos paginados para elegir |
+| `/admin/alias_productos/agrupados/crear` | POST | `alias.crear` | Agrega el alias a los productos indicados |
+| `/admin/alias_productos/agrupados/eliminar` | POST | `alias.eliminar` | Quita el alias de todos sus productos |
+| `/admin/alias_productos/agrupados/renombrar` | POST | `alias.editar` | Renombra; con colisión responde `ALIAS_EXISTE` salvo `unir: true` |
+
+#### GET /admin/alias_productos/agrupados/nombres
+
+**Respuesta 200**:
+```json
+{ "stat": true, "data": { "rows": [ { "alias": "Azúcar", "cantidad": 2 } ] } }
+```
+
+#### GET /admin/alias_productos/agrupados/productos_de
+
+**Query**: `alias` (string, requerido para obtener resultados; vacío → `rows: []`).
+
+**Respuesta 200**:
+```json
+{ "stat": true, "data": { "rows": [ { "id": 10, "name": "Azúcar 1kg" } ] } }
+```
+
+#### GET /admin/alias_productos/agrupados/productos
+
+**Query** (todos opcionales):
+
+| Parámetro | Default | Descripción |
+|-----------|---------|-------------|
+| `search` | — | Filtra por nombre (`LIKE %search%`) |
+| `sin_alias` | — | `1` excluye productos que ya tienen algún alias |
+| `page` | `1` | Página (mínimo 1) |
+| `limit` | `20` | Tamaño de página (entre 1 y 100) |
+
+**Respuesta 200**:
+```json
+{ "stat": true, "data": { "rows": [ { "id": 10, "name": "Azúcar 1kg" } ], "total": 153, "page": 1, "limit": 20 } }
+```
+
+#### POST /admin/alias_productos/agrupados/crear
+
+**Body**:
+```json
+{ "alias": "Azúcar", "product_ids": [10, 11] }
+```
+
+**Respuesta 200**:
+```json
+{ "stat": true, "data": { "alias": "Azúcar", "agregadas": 2, "existente": false } }
+```
+
+Si el alias ya existe (sin distinguir mayúsculas) se usa el nombre guardado y solo se agregan los productos que todavía no lo tienen. Si todos ya lo tienen: `{ "stat": false, "text": "Todos los productos seleccionados ya tienen ese alias" }`.
+
+**Errores** (HTTP 200, `stat: false`): `text` = "El alias es obligatorio"; "Seleccioná al menos un producto"; "Algún producto seleccionado no existe". **401/403** según autorización. **500** no se usa en el cuerpo: los fallos internos también responden `{ "stat": false, "text": "Error al crear el alias" }`.
+
+#### POST /admin/alias_productos/agrupados/eliminar
+
+**Body**: `{ "alias": "Azúcar" }`
+
+**Respuesta 200**:
+```json
+{ "stat": true, "data": { "alias": "Azúcar", "eliminadas": 2 } }
+```
+
+**Errores** (HTTP 200, `stat: false`): `text` = "El alias es obligatorio"; "El alias no existe"; "Error al eliminar el alias" (fallo interno).
+
+#### POST /admin/alias_productos/agrupados/renombrar
+
+**Body**: `{ "alias": "Azúcar", "nuevo": "Azúcar refinada", "unir": false }` (mismos campos que categorías).
+
+**Respuesta 200 (renombre simple)**:
+```json
+{ "stat": true, "data": { "alias": "Azúcar refinada", "unido": false } }
+```
+
+**Respuesta 200 (unión, `unir: true`)**: el alias resultante es el del destino. Los productos que el destino ya tenía se descartan del origen, así no se duplica el par `(alias, product_id)`.
+```json
+{ "stat": true, "data": { "alias": "Azúcar refinada", "unido": true, "productos_repetidos": 1 } }
+```
+
+**Colisión sin `unir: true`** (HTTP 200, `stat: false`):
+```json
+{
+  "stat": false,
+  "code": "ALIAS_EXISTE",
+  "existente": "Azúcar refinada",
+  "text": "Ya existe un alias con ese nombre. ¿Querés unirlos?"
+}
+```
+
+**Errores** (HTTP 200, `stat: false`): `text` = "El alias y el nuevo nombre son obligatorios"; "El alias no existe"; "Error al renombrar el alias" (fallo interno).
+
+---
+
 ## 📝 Ejemplos Prácticos
 
 ### 1. Buscar y Obtener Precios

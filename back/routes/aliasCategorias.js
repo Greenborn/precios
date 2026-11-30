@@ -271,4 +271,122 @@ router.put('/agrupados/padre', async function (req, res) {
   }
 })
 
+// ---------------------------------------------------------------------------
+// Acciones sobre un alias completo (todas sus filas de category_alias).
+//   POST /agrupados/eliminar  { alias }            borra el alias de todas sus categorias
+//   POST /agrupados/renombrar { alias, nuevo, unir } renombra; si `nuevo` ya existe responde
+//        409 ALIAS_EXISTE y solo une cuando se envia unir=true (el alias destino conserva su nombre).
+// Permisos en middleware/Admin.js (alias_categorias.eliminar / editar). Todo en transaccion.
+// ---------------------------------------------------------------------------
+router.post('/agrupados/eliminar', async function (req, res) {
+  const alias = limpiar_alias(req.body?.alias)
+  if (!alias) return res.status(400).send({ status: false, message: 'El alias es obligatorio' })
+
+  const trx = await global.knex.transaction()
+  try {
+    const filas = await trx('category_alias').where({ alias }).select('id')
+    if (filas.length === 0) {
+      await trx.rollback()
+      return res.status(404).send({ status: false, message: 'El alias no existe' })
+    }
+    const en_indice = await trx('indices_precios').whereIn('category_alias_id', filas.map(f => f.id)).first('category_alias_id')
+    if (en_indice) {
+      await trx.rollback()
+      return res.status(409).send({ status: false, message: 'No se puede eliminar: el alias está siendo usado por un índice de precios' })
+    }
+    await trx('category_alias').where({ alias }).del()
+    await trx('alias_categoria_padre').where({ alias }).del()
+    // Los hijos de este alias quedan en raiz
+    await trx('alias_categoria_padre').where({ padre: alias }).update({ padre: null })
+    await trx.commit()
+    return res.status(200).send({ status: true, alias, eliminadas: filas.length })
+  } catch (error) {
+    await trx.rollback()
+    console.log('[alias_categorias] Error en agrupados/eliminar:', error)
+    return res.status(500).send({ status: false, message: 'Error al eliminar el alias' })
+  }
+})
+
+router.post('/agrupados/renombrar', async function (req, res) {
+  const actual = limpiar_alias(req.body?.alias)
+  const nuevo = limpiar_alias(req.body?.nuevo)
+  const unir = req.body?.unir === true
+  if (!actual || !nuevo) return res.status(400).send({ status: false, message: 'El alias y el nuevo nombre son obligatorios' })
+
+  const trx = await global.knex.transaction()
+  try {
+    const origen_rows = await trx('category_alias').where({ alias: actual }).select('id', 'category_id')
+    if (origen_rows.length === 0) {
+      await trx.rollback()
+      return res.status(404).send({ status: false, message: 'El alias no existe' })
+    }
+
+    // Alias destino: otro nombre existente que coincide sin distinguir mayusculas
+    const destino = await trx('category_alias')
+      .whereRaw('LOWER(alias) = ?', [nuevo.toLowerCase()])
+      .whereNot({ alias: actual })
+      .first('alias')
+
+    if (!destino) {
+      // Renombrado simple: sin colision, solo cambia el nombre en las filas y en la jerarquia
+      await trx('category_alias').where({ alias: actual }).update({ alias: nuevo })
+      await trx('alias_categoria_padre').where({ alias: actual }).update({ alias: nuevo })
+      await trx('alias_categoria_padre').where({ padre: actual }).update({ padre: nuevo })
+      await trx.commit()
+      return res.status(200).send({ status: true, alias: nuevo, unido: false })
+    }
+
+    if (!unir) {
+      await trx.rollback()
+      return res.status(409).send({
+        status: false,
+        code: 'ALIAS_EXISTE',
+        existente: destino.alias,
+        message: 'Ya existe un alias con ese nombre. ¿Querés unirlos?',
+      })
+    }
+
+    // Ciclo: subiendo desde el destino no puede aparecer el origen ni sus hijos
+    const hijos = (await trx('alias_categoria_padre').where({ padre: actual }).select('alias')).map(r => r.alias)
+    const prohibidos = new Set([actual, ...hijos])
+    const visitados = new Set()
+    let cursor = destino.alias
+    while (cursor && !visitados.has(cursor)) {
+      if (prohibidos.has(cursor)) {
+        await trx.rollback()
+        return res.status(400).send({ status: false, message: 'La unión crearía un ciclo en la jerarquía de alias' })
+      }
+      visitados.add(cursor)
+      const fila = await trx('alias_categoria_padre').where({ alias: cursor }).first('padre')
+      cursor = fila ? fila.padre : null
+    }
+
+    // Unir: el nombre que queda es el del destino. Categorias repetidas: se descarta la fila origen
+    // y sus indices pasan a la fila destino de la misma categoria.
+    const dest_rows = await trx('category_alias').where({ alias: destino.alias }).select('id', 'category_id')
+    const destino_por_categoria = new Map(dest_rows.map(r => [r.category_id, r.id]))
+    const repetidas = origen_rows.filter(r => destino_por_categoria.has(r.category_id))
+    const movibles = origen_rows.filter(r => !destino_por_categoria.has(r.category_id))
+
+    for (const r of repetidas) {
+      await trx('indices_precios')
+        .where({ category_alias_id: r.id })
+        .update({ category_alias_id: destino_por_categoria.get(r.category_id) })
+    }
+    if (repetidas.length) await trx('category_alias').whereIn('id', repetidas.map(r => r.id)).del()
+    if (movibles.length) await trx('category_alias').whereIn('id', movibles.map(r => r.id)).update({ alias: destino.alias })
+
+    // Jerarquia: el destino conserva su propio padre; los hijos del origen pasan al destino
+    await trx('alias_categoria_padre').where({ alias: actual }).del()
+    await trx('alias_categoria_padre').where({ padre: actual }).update({ padre: destino.alias })
+
+    await trx.commit()
+    return res.status(200).send({ status: true, alias: destino.alias, unido: true, categorias_movidas: movibles.length, categorias_repetidas: repetidas.length })
+  } catch (error) {
+    await trx.rollback()
+    console.log('[alias_categorias] Error en agrupados/renombrar:', error)
+    return res.status(500).send({ status: false, message: 'Error al renombrar el alias' })
+  }
+})
+
 router.use(crud)

@@ -39,3 +39,45 @@ export function delete_one(data) {
     data,
   })
 }
+
+// ---- Vista agrupada (mismo manejo que alias de categorias) ----
+// Respuestas { stat, data } o { stat: false, text, code }. Los errores se lanzan con
+// err.response.data = { message, code, existente } para que la vista los trate igual que categorias.
+async function llamar(cfg) {
+  const res = await request(cfg)
+  if (res && res.error) {
+    const err = new Error('Error al comunicarse con el servidor')
+    err.response = { data: { message: 'Error al comunicarse con el servidor' } }
+    throw err
+  }
+  if (res && res.stat === false) {
+    const err = new Error(res.text || 'Operación rechazada')
+    err.response = { data: { message: res.text, code: res.code, existente: res.existente } }
+    throw err
+  }
+  return res?.data ?? res
+}
+
+export function get_nombres_alias() {
+  return llamar({ url: '/alias_productos/agrupados/nombres', method: 'get' })
+}
+
+export function get_productos_de_alias(alias) {
+  return llamar({ url: '/alias_productos/agrupados/productos_de', method: 'get', params: { alias } })
+}
+
+export function buscar_productos_agrupados(params) {
+  return llamar({ url: '/alias_productos/agrupados/productos', method: 'get', params })
+}
+
+export function crear_alias_grupo(data) {
+  return llamar({ url: '/alias_productos/agrupados/crear', method: 'post', data })
+}
+
+export function eliminar_alias(alias) {
+  return llamar({ url: '/alias_productos/agrupados/eliminar', method: 'post', data: { alias } })
+}
+
+export function renombrar_alias(alias, nuevo, unir = false) {
+  return llamar({ url: '/alias_productos/agrupados/renombrar', method: 'post', data: { alias, nuevo, unir } })
+}

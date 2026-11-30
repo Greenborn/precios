@@ -236,3 +236,171 @@ router.delete('/delete_one', async function (req, res) {
     responder_err(res, 'Error al eliminar el alias')
   }
 })
+
+// ---------------------------------------------------------------------------
+// Vista agrupada (mismo manejo que alias de categorias): un alias agrupa N productos.
+//   GET  /agrupados/nombres                                   alias distintos con cantidad de productos
+//   GET  /agrupados/productos_de?alias=                       productos asociados a un alias
+//   GET  /agrupados/productos?search=&sin_alias=1&page=&limit= productos (paginado) para elegir
+//   POST /agrupados/crear      { alias, product_ids[] }       agrega el alias a esos productos
+//   POST /agrupados/eliminar   { alias }                      quita el alias de todos sus productos
+//   POST /agrupados/renombrar  { alias, nuevo, unir }         renombra; si `nuevo` existe responde
+//        ALIAS_EXISTE y solo une con unir=true (el alias destino conserva su nombre).
+// Permisos en middleware/Admin.js (alias.ver / crear / editar / eliminar).
+// ---------------------------------------------------------------------------
+async function regenerar() {
+  const { regenerar_diccionarios } = require('../server')
+  await regenerar_diccionarios()
+}
+
+router.get('/agrupados/nombres', async function (req, res) {
+  try {
+    const rows = await global.knex('alias_productos')
+      .select('alias')
+      .count({ cantidad: 'product_id' })
+      .groupBy('alias')
+      .orderBy('alias')
+    responder_ok(res, { rows: rows.map(r => ({ alias: r.alias, cantidad: Number(r.cantidad) })) })
+  } catch (error) {
+    console.log('[alias_productos] Error en agrupados/nombres:', error)
+    responder_err(res, 'Error al listar alias de productos')
+  }
+})
+
+router.get('/agrupados/productos_de', async function (req, res) {
+  try {
+    const alias = limpiar_alias(req.query.alias)
+    if (!alias) return responder_ok(res, { rows: [] })
+    const rows = await global.knex('alias_productos')
+      .join('products', 'products.id', 'alias_productos.product_id')
+      .where('alias_productos.alias', alias)
+      .select('products.id as id', 'products.name as name')
+      .orderBy('products.name')
+    responder_ok(res, { rows })
+  } catch (error) {
+    console.log('[alias_productos] Error en agrupados/productos_de:', error)
+    responder_err(res, 'Error al obtener productos del alias')
+  }
+})
+
+router.get('/agrupados/productos', async function (req, res) {
+  try {
+    const search = String(req.query.search || '').trim()
+    const sin_alias = String(req.query.sin_alias || '') === '1'
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100)
+    const page = Math.max(parseInt(req.query.page) || 1, 1)
+
+    // Mismos filtros para la pagina y para el total
+    const filtrar = (q) => {
+      if (search) q = q.where('name', 'like', `%${search}%`)
+      if (sin_alias) q = q.whereNotIn('id', global.knex('alias_productos').select('product_id'))
+      return q
+    }
+    const total_row = await filtrar(global.knex('products')).count({ total: 'id' }).first()
+    const total = Number(total_row?.total || 0)
+    const rows = await filtrar(global.knex('products').select('id', 'name'))
+      .orderBy('name')
+      .limit(limit)
+      .offset((page - 1) * limit)
+    responder_ok(res, { rows, total, page, limit })
+  } catch (error) {
+    console.log('[alias_productos] Error en agrupados/productos:', error)
+    responder_err(res, 'Error al buscar productos')
+  }
+})
+
+router.post('/agrupados/crear', async function (req, res) {
+  const alias = limpiar_alias(req.body?.alias)
+  const ids = Array.isArray(req.body?.product_ids)
+    ? [...new Set(req.body.product_ids.map(v => String(v).trim()).filter(Boolean))]
+    : []
+  if (!alias) return responder_err(res, 'El alias es obligatorio')
+  if (ids.length === 0) return responder_err(res, 'Seleccioná al menos un producto')
+
+  try {
+    const productos = await global.knex('products').whereIn('id', ids).select('id')
+    if (productos.length !== ids.length) return responder_err(res, 'Algún producto seleccionado no existe')
+
+    // Si el alias ya existe (sin distinguir mayusculas) se usa el nombre guardado
+    const existente = await global.knex('alias_productos')
+      .whereRaw('LOWER(alias) = ?', [alias.toLowerCase()]).first('alias')
+    const nombre = existente ? existente.alias : alias
+    const ya = new Set((await global.knex('alias_productos').where({ alias: nombre }).select('product_id'))
+      .map(r => String(r.product_id)))
+    const nuevos = ids.filter(id => !ya.has(id))
+    if (nuevos.length === 0) return responder_err(res, 'Todos los productos seleccionados ya tienen ese alias')
+
+    await global.knex('alias_productos').insert(nuevos.map(product_id => ({ alias: nombre, product_id })))
+    await regenerar()
+    responder_ok(res, { alias: nombre, agregadas: nuevos.length, existente: !!existente })
+  } catch (error) {
+    console.log('[alias_productos] Error en agrupados/crear:', error)
+    responder_err(res, 'Error al crear el alias')
+  }
+})
+
+router.post('/agrupados/eliminar', async function (req, res) {
+  const alias = limpiar_alias(req.body?.alias)
+  if (!alias) return responder_err(res, 'El alias es obligatorio')
+  try {
+    const cant = await global.knex('alias_productos').where({ alias }).del()
+    if (cant === 0) return responder_err(res, 'El alias no existe')
+    await regenerar()
+    responder_ok(res, { alias, eliminadas: cant })
+  } catch (error) {
+    console.log('[alias_productos] Error en agrupados/eliminar:', error)
+    responder_err(res, 'Error al eliminar el alias')
+  }
+})
+
+router.post('/agrupados/renombrar', async function (req, res) {
+  const actual = limpiar_alias(req.body?.alias)
+  const nuevo = limpiar_alias(req.body?.nuevo)
+  const unir = req.body?.unir === true
+  if (!actual || !nuevo) return responder_err(res, 'El alias y el nuevo nombre son obligatorios')
+
+  const trx = await global.knex.transaction()
+  try {
+    const origen = await trx('alias_productos').where({ alias: actual }).select('product_id')
+    if (origen.length === 0) {
+      await trx.rollback()
+      return responder_err(res, 'El alias no existe')
+    }
+
+    const destino = await trx('alias_productos')
+      .whereRaw('LOWER(alias) = ?', [nuevo.toLowerCase()])
+      .whereNot({ alias: actual })
+      .first('alias')
+
+    if (!destino) {
+      await trx('alias_productos').where({ alias: actual }).update({ alias: nuevo })
+      await trx.commit()
+      await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
+      return responder_ok(res, { alias: nuevo, unido: false })
+    }
+
+    if (!unir) {
+      await trx.rollback()
+      return res.status(409).send({
+        stat: false,
+        code: 'ALIAS_EXISTE',
+        existente: destino.alias,
+        text: 'Ya existe un alias con ese nombre. ¿Querés unirlos?',
+      })
+    }
+
+    // Unir: se descartan los productos que el destino ya tiene (evita duplicar el par)
+    const filas_destino = await trx('alias_productos').where({ alias: destino.alias }).select('product_id')
+    const ya = new Set(filas_destino.map(r => String(r.product_id)))
+    const repetidos = origen.filter(r => ya.has(String(r.product_id))).map(r => r.product_id)
+    if (repetidos.length) await trx('alias_productos').where({ alias: actual }).whereIn('product_id', repetidos).del()
+    await trx('alias_productos').where({ alias: actual }).update({ alias: destino.alias })
+    await trx.commit()
+    await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
+    responder_ok(res, { alias: destino.alias, unido: true, productos_repetidos: repetidos.length })
+  } catch (error) {
+    await trx.rollback().catch(() => {}) // ya confirmada si fallo regenerar_diccionarios
+    console.log('[alias_productos] Error en agrupados/renombrar:', error)
+    responder_err(res, 'Error al renombrar el alias')
+  }
+})

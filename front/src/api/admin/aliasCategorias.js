@@ -38,6 +38,16 @@ export function crear_alias_grupo(data) {
   return crudHttp.post(`${BASE}/agrupados/crear`, data)
 }
 
+// Elimina el alias de todas sus categorias (409 si esta en uso por un indice)
+export function eliminar_alias(alias) {
+  return crudHttp.post(`${BASE}/agrupados/eliminar`, { alias })
+}
+
+// Renombra el alias. Con nombre existente responde 409 (code ALIAS_EXISTE); unir=true lo une
+export function renombrar_alias(alias, nuevo, unir = false) {
+  return crudHttp.post(`${BASE}/agrupados/renombrar`, { alias, nuevo, unir })
+}
+
 // Jerarquia de alias: todos los alias con su alias padre (null = raiz)
 export function get_arbol_alias() {
   return crudHttp.get(`${BASE}/agrupados/arbol`)

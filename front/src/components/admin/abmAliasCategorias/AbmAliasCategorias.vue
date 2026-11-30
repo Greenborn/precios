@@ -59,19 +59,40 @@
       <section class="alias-col">
         <header class="alias-col__head">
           <span class="fw-semibold">2. Alias</span>
-          <Button icon="pi pi-refresh" severity="secondary" text rounded size="small" ariaLabel="Recargar alias" @click="cargar_alias" />
+          <div class="d-flex align-items-center gap-1">
+            <template v-if="alias_sel">
+              <Button icon="pi-pencil" severity="secondary" text rounded size="small"
+                ariaLabel="Renombrar alias seleccionado" title="Renombrar" @click="abrir_renombrar" />
+              <Button icon="pi-trash" severity="danger" text rounded size="small"
+                ariaLabel="Eliminar alias seleccionado" title="Eliminar" @click="confirmar_eliminar_alias" />
+            </template>
+            <Button icon="pi pi-refresh" severity="secondary" text rounded size="small" ariaLabel="Recargar alias" @click="cargar_alias" />
+          </div>
         </header>
+
+        <!-- Filtro fijo arriba: no se desplaza con la lista -->
+        <div class="alias-col__filtros">
+          <InputText
+            v-model="filtro_alias"
+            class="w-100"
+            placeholder="Filtrar alias por nombre..."
+            aria-label="Filtrar alias por nombre" />
+        </div>
+
         <div class="alias-col__body">
           <div v-if="cargando_alias" class="p-2"><Skeleton :lines="4" /></div>
           <EmptyState v-else-if="aliases.length === 0" size="sm" icon="bi-bookmarks"
             title="Sin alias" description="Seleccioná categorías y agregá el primero." />
+          <EmptyState v-else-if="aliases_filtrados.length === 0" size="sm" icon="bi-search"
+            title="Sin resultados" description="Probá con otro nombre de alias." />
           <template v-else>
             <button
-              v-for="a in aliases"
+              v-for="a in aliases_filtrados"
               :key="a.alias"
               type="button"
               class="alias-item alias-item--btn d-flex align-items-center justify-content-between px-2 py-1"
               :class="{ 'alias-item--activo': alias_sel === a.alias }"
+              :aria-pressed="alias_sel === a.alias"
               @click="seleccionar_alias(a.alias)">
               <span>{{ a.alias }}</span>
               <span class="badge text-bg-secondary">{{ a.cantidad }}</span>
@@ -162,12 +183,15 @@
   import '@greenborn/vue-greenborn-tree-view/style.css'
   import AliasNuevoModal from './AliasNuevoModal.vue'
   import AliasPadreModal from './AliasPadreModal.vue'
+  import AliasRenombrarModal from './AliasRenombrarModal.vue'
   import {
     buscar_categorias,
     get_nombres_alias,
     get_categorias_de_alias,
     get_arbol_alias,
     set_padre_alias,
+    eliminar_alias,
+    renombrar_alias,
   } from '@/api/admin/aliasCategorias'
   import { AppStore } from '@/stores/app'
 
@@ -177,7 +201,7 @@
 
   // Columna 1
   const busqueda = ref('')
-  const solo_sin_alias = ref(false)
+  const solo_sin_alias = ref(true)
   const categorias = ref([])
   const seleccionadas = ref([]) // { id, name }, se conserva al cambiar de pagina o de busqueda
   const cargando_categorias = ref(false)
@@ -189,6 +213,12 @@
   // Columna 2
   const aliases = ref([])
   const cargando_alias = ref(false)
+  const filtro_alias = ref('')
+  const aliases_filtrados = computed(() => {
+    const q = filtro_alias.value.trim().toLowerCase()
+    if (!q) return aliases.value
+    return aliases.value.filter(a => a.alias.toLowerCase().includes(q))
+  })
 
   // Columna 3
   const alias_sel = ref(null)
@@ -259,6 +289,52 @@
       aliases.value = []
     }
     cargando_alias.value = false
+  }
+
+  // Limpia la seleccion de alias y su columna 3 (tras eliminar o renombrar)
+  function deseleccionar_alias() {
+    alias_sel.value = null
+    categorias_de_alias.value = []
+  }
+
+  function confirmar_eliminar_alias() {
+    const alias = alias_sel.value
+    if (!alias) return
+    storeApp.mostrar_confirm({
+      title: 'Eliminar alias',
+      text: `Se quitará el alias “${alias}” de todas sus categorías. ¿Continuar?`,
+      severity_confirmar: 'danger',
+      confirmar_accion: async () => {
+        try {
+          await eliminar_alias(alias)
+          storeApp.mostrar_alerta('Alias eliminado correctamente')
+          deseleccionar_alias()
+          await cargar_alias()
+          await cargar_categorias()
+          await recargar_arbol()
+        } catch (e) {
+          console.error(e)
+          storeApp.mostrar_alerta(e.response?.data?.message || 'Error al eliminar el alias')
+        }
+      },
+    })
+  }
+
+  function abrir_renombrar() {
+    const alias = alias_sel.value
+    if (!alias) return
+    const { code } = storeApp.mostrar_modal(AliasRenombrarModal, `Renombrar alias “${alias}”`, {
+      alias,
+      renombrar: renombrar_alias,
+      cerrar: () => storeApp.ocultar_modal(code),
+      guardado: async (nuevo) => {
+        deseleccionar_alias()
+        await cargar_alias()
+        await cargar_categorias()
+        await recargar_arbol()
+        await seleccionar_alias(nuevo)
+      },
+    })
   }
 
   async function seleccionar_alias(alias) {
