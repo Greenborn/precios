@@ -67,6 +67,9 @@
                 ariaLabel="Eliminar alias seleccionado" title="Eliminar" @click="confirmar_eliminar_alias" />
             </template>
             <Button icon="pi pi-refresh" severity="secondary" text rounded size="small" ariaLabel="Recargar alias" @click="cargar_alias" />
+            <Button icon="pi-sync" severity="secondary" text rounded size="small"
+              ariaLabel="Actualizar nombres internos" title="Actualizar nombres internos de los grupos con más de un producto"
+              @click="confirmar_nombres_internos" />
           </div>
         </header>
 
@@ -150,6 +153,7 @@
     get_productos_de_alias,
     eliminar_alias,
     renombrar_alias,
+    actualizar_nombres_internos,
   } from '@/api/admin/aliasProductos'
   import { AppStore } from '@/stores/app'
 
@@ -268,6 +272,23 @@
   function alternar_alias_marcado(nombre) {
     if (alias_marcado(nombre)) aliases_marcados.value = aliases_marcados.value.filter(a => a !== nombre)
     else aliases_marcados.value = [...aliases_marcados.value, nombre]
+  }
+
+  function confirmar_nombres_internos() {
+    storeApp.mostrar_confirm({
+      title: 'Actualizar nombres internos',
+      text: 'Se asignará como nombre interno de sus productos el alias de cada grupo con más de un producto. ¿Continuar?',
+      severity_confirmar: 'warning',
+      confirmar_accion: async () => {
+        try {
+          const res = await actualizar_nombres_internos()
+          storeApp.mostrar_alerta(`Nombres internos actualizados: ${res.actualizados} producto(s)`)
+        } catch (e) {
+          console.error(e)
+          storeApp.mostrar_alerta(e.response?.data?.message || 'Error al actualizar los nombres internos')
+        }
+      },
+    })
   }
 
   function abrir_unir() {

@@ -85,3 +85,7 @@ export function renombrar_alias(alias, nuevo, unir = false) {
 export function unir_alias(aliases, nuevo) {
   return llamar({ url: '/alias_productos/agrupados/unir', method: 'post', data: { aliases, nuevo } })
 }
+
+export function actualizar_nombres_internos() {
+  return llamar({ url: '/alias_productos/agrupados/actualizar_nombres_internos', method: 'post' })
+}

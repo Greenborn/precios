@@ -455,6 +455,8 @@ router.post('/agrupados/unir', async function (req, res) {
       })
       .del()
     await trx('alias_productos').insert(product_ids.map(product_id => ({ alias: nuevo, product_id })))
+    // El nombre interno de los productos unidos pasa a ser el alias que los agrupa
+    await trx('products').whereIn('id', product_ids).update({ nombre_interno: nuevo })
     await trx.commit()
     await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
     responder_ok(res, { alias: nuevo, productos: product_ids.length })
@@ -462,5 +464,25 @@ router.post('/agrupados/unir', async function (req, res) {
     await trx.rollback().catch(() => {})
     console.log('[alias_productos] Error en agrupados/unir:', error)
     responder_err(res, 'Error al unir los alias')
+  }
+})
+
+// POST /agrupados/actualizar_nombres_internos
+// Para cada alias que agrupa mas de un producto, pone products.nombre_interno = alias.
+// Un producto que figura en varios grupos queda con el nombre del ultimo grupo procesado.
+router.post('/agrupados/actualizar_nombres_internos', async function (req, res) {
+  try {
+    const cant = await global.knex.raw(`
+      UPDATE products p
+      JOIN alias_productos ap ON ap.product_id = p.id
+      JOIN (
+        SELECT alias FROM alias_productos GROUP BY alias HAVING COUNT(*) > 1
+      ) g ON g.alias = ap.alias
+      SET p.nombre_interno = ap.alias
+    `)
+    responder_ok(res, { actualizados: Number(cant?.affectedRows ?? cant?.[0]?.affectedRows ?? 0) })
+  } catch (error) {
+    console.log('[alias_productos] Error en agrupados/actualizar_nombres_internos:', error)
+    responder_err(res, 'Error al actualizar los nombres internos')
   }
 })

@@ -48,6 +48,7 @@ var paths = [
   { path: "/alias_productos/agrupados/eliminar", permisos: ["alias.eliminar"] },
   { path: "/alias_productos/agrupados/renombrar", permisos: ["alias.editar"] },
   { path: "/alias_productos/agrupados/unir", permisos: ["alias.editar"] },
+  { path: "/alias_productos/agrupados/actualizar_nombres_internos", permisos: ["alias.editar"] },
   { path: "/rbac/get_roles", permisos: ["roles.ver"] },
   { path: "/rbac/nuevo_rol", permisos: ["roles.crear"] },
   { path: "/rbac/editar_rol", permisos: ["roles.editar"] },
