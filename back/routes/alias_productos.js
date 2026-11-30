@@ -480,6 +480,7 @@ router.post('/agrupados/actualizar_nombres_internos', async function (req, res) 
       ) g ON g.alias = ap.alias
       SET p.nombre_interno = ap.alias
     `)
+    await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
     responder_ok(res, { actualizados: Number(cant?.affectedRows ?? cant?.[0]?.affectedRows ?? 0) })
   } catch (error) {
     console.log('[alias_productos] Error en agrupados/actualizar_nombres_internos:', error)

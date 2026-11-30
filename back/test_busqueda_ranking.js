@@ -111,3 +111,26 @@ describe('paginación sobre el ranking', () => {
         }
     })
 })
+
+describe('nombre interno compartido', () => {
+    const compartido = 'azucar - comun - 1kg'
+    before(() => {
+        global.products_diccio_id = {}
+        for (const [i, nombre, price, branch] of [[1, 'Azúcar Chango 1kg', 1100, 7], [2, 'Azúcar Dominó 1kg', 900, 7],
+            [3, 'Azúcar Domino x 1 kg', 1000, 8], [4, 'Azucar La Muñeca 1kg', 950, 9]]) {
+            global.products_diccio_id['n' + i] = { nombre_interno: compartido }
+            bp.agregar_a_buscador({ product_name: nombre, product_id: 'n' + i, price, branch_id: branch,
+                date_time: new Date('2026-11-24T10:00:00Z') })
+        }
+    })
+    test('usa el nombre compartido y deja un resultado por local, el más barato', () => {
+        for (const orden of ['precio_asc', 'precio_desc']) {
+            const r = bp.unificar_compartidos(bp.busqueda_ranking('azucar comun', orden)).filter(x => x.grupo === 1)
+            assert.deepEqual(r.map(x => x.name), [compartido, compartido, compartido])
+            assert.deepEqual(r.map(x => x.price).sort((a, b) => a - b), [900, 950, 1000])
+        }
+    })
+    test('las sugerencias muestran el nombre compartido una sola vez', () => {
+        assert.deepEqual(bp.sugerencias('comun'), [compartido])
+    })
+})

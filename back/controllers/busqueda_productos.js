@@ -35,8 +35,13 @@ function normalizar(texto) {
 }
 exports.normalizar = normalizar
 
-function crear_entrada(p, nombre) {
+// Nombre con el que un producto se muestra y se busca: si tiene nombre interno
+// (compartido entre variantes) reemplaza al propio.
+function crear_entrada(p, nombre_propio) {
+    const interno = String(global.products_diccio_id?.[p.product_id]?.nombre_interno || '').trim()
+    const nombre = interno || nombre_propio
     return {
+        'compartido': !!interno,
         'name':       nombre,
         'nameLower':  normalizar(nombre),
         'product_id': p.product_id,
@@ -150,6 +155,23 @@ exports.purgar_anteriores = function(limite) {
     return quitados
 }
 
+// Las variantes con el mismo nombre interno son un único producto: por cada local
+// queda solo la de menor precio (la más reciente si empatan). Conserva el orden recibido.
+// Aplicar después de filtrar vigencia, para que un precio vencido no oculte uno vigente.
+exports.unificar_compartidos = function(items) {
+    const clave_de = e => normalizar(e.name) + '|' + String(e.branch_id)
+    const elegidos = new Map()
+    for (const e of items) {
+        if (!e.compartido) continue
+        const k = clave_de(e)
+        const actual = elegidos.get(k)
+        if (!actual || precio_num(e) < precio_num(actual)
+            || (precio_num(e) === precio_num(actual) && new Date(e.date_time) > new Date(actual.date_time)))
+            elegidos.set(k, e)
+    }
+    return items.filter(e => !e.compartido || elegidos.get(clave_de(e)) === e)
+}
+
 // Búsqueda AND por palabras: cada palabra debe aparecer como subcadena del nombre
 // normalizado (en cualquier orden). Resultado ordenado por precio ascendente.
 exports.busqueda = async function( termino, limit = -1 ) {
@@ -251,7 +273,8 @@ exports.busqueda_ranking = function( termino, orden ) {
         'user_nombre':e.user_nombre,
         'user_apellido':e.user_apellido,
         'grupo': grupo,
-        'coincidencias': n
+        'coincidencias': n,
+        'compartido': e.compartido
     }))
 }
 

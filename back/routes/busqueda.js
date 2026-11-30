@@ -22,12 +22,12 @@ async function hacer_busqueda( termino, orden ){
         // Ventana hoy+ayer aplicada al responder (la purga del índice corre cada 15 min),
         // salvo para sucursales de negocios: sus precios siempre están vigentes
         const desde = inicio_de_ayer().getTime()
-        resolve(productos.filter(p => {
+        resolve(busqueda_productos.unificar_compartidos(productos.filter(p => {
           if (!global.branchs_diccio[Number(p.branch_id)]) return false
           if (precios_negocio.es_negocio(p.branch_id)) return true
           const t = new Date(p.date_time).getTime()
           return isNaN(t) || t >= desde
-        }))
+        })).map(({ compartido, ...p }) => p))
       } else
         resolve([])
 
