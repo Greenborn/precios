@@ -102,7 +102,7 @@
                 class="alias-item--btn d-flex flex-grow-1 align-items-center justify-content-between gap-2"
                 :aria-pressed="alias_sel === a.alias"
                 @click="seleccionar_alias(a.alias)">
-                <span class="text-truncate">{{ a.alias }}</span>
+                <span class="text-truncate" v-html="resaltarTerminos(a.alias, filtro_aplicado)"></span>
                 <span class="badge text-bg-secondary">{{ a.cantidad }}</span>
               </button>
             </div>
@@ -156,6 +156,7 @@
     actualizar_nombres_internos,
   } from '@/api/admin/aliasProductos'
   import { AppStore } from '@/stores/app'
+  import { resaltarTerminos } from '@/helpers/resaltarTerminos'
 
   const storeApp = AppStore()
 
@@ -178,6 +179,7 @@
   const aliases = ref([])
   const cargando_alias = ref(false)
   const filtro_alias = ref('')
+  const filtro_aplicado = ref('') // termino de los resultados en pantalla (para resaltar)
   const alias_sel = ref(null)
   const aliases_marcados = ref([]) // nombres de alias marcados para unir (pueden no estar en la pagina actual)
   const pagina_alias = ref(1)
@@ -239,13 +241,15 @@
 
   async function cargar_alias() {
     cargando_alias.value = true
+    const termino = filtro_alias.value.trim()
     try {
       const res = await get_nombres_alias({
-        search: filtro_alias.value.trim(),
+        search: termino,
         page: pagina_alias.value,
         limit: TAMANO_PAGINA_ALIAS,
       })
       aliases.value = res?.rows || []
+      filtro_aplicado.value = termino
       total_alias.value = res?.total || 0
       if (pagina_alias.value > total_paginas_alias.value) {
         pagina_alias.value = total_paginas_alias.value

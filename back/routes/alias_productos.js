@@ -2,9 +2,10 @@
 // TableEditor, alta/edicion/borrado y busqueda de productos para el selector.
 // La tabla no tiene id: unicidad por el par (alias, product_id); un mismo
 // alias puede apuntar a varios productos. El identificador de fila es el id
-// compuesto "alias||product_id". Tras cada mutacion se regeneran los
-// diccionarios en memoria.
+// compuesto "alias||product_id". Los diccionarios en memoria y el buscador se
+// regeneran solo con /agrupados/actualizar_nombres_internos.
 const express = require('express')
+const { tokenizar } = require('../controllers/busqueda_productos')
 var router = express.Router()
 module.exports = router
 
@@ -172,9 +173,6 @@ router.post('/add_one', async function (req, res) {
       product_id: validacion.product_id,
     })
 
-    const { regenerar_diccionarios } = require('../server')
-    await regenerar_diccionarios()
-
     responder_ok(res, { message: 'Alias creado correctamente' })
   } catch (error) {
     console.log('[alias_productos] Error en add_one:', error)
@@ -205,9 +203,6 @@ router.put('/put_one', async function (req, res) {
         product_id: validacion.product_id,
       })
 
-    const { regenerar_diccionarios } = require('../server')
-    await regenerar_diccionarios()
-
     responder_ok(res, { message: 'Alias actualizado correctamente' })
   } catch (error) {
     console.log('[alias_productos] Error en put_one:', error)
@@ -227,9 +222,6 @@ router.delete('/delete_one', async function (req, res) {
       .del()
     if (cant === 0) return responder_err(res, 'Alias no encontrado')
 
-    const { regenerar_diccionarios } = require('../server')
-    await regenerar_diccionarios()
-
     responder_ok(res, { message: 'Alias eliminado correctamente' })
   } catch (error) {
     console.log('[alias_productos] Error en delete_one:', error)
@@ -248,12 +240,30 @@ router.delete('/delete_one', async function (req, res) {
 //        ALIAS_EXISTE y solo une con unir=true (el alias destino conserva su nombre).
 // Permisos en middleware/Admin.js (alias.ver / crear / editar / eliminar).
 // ---------------------------------------------------------------------------
+// Solo la sincronizacion de nombres internos regenera: mientras dura, las busquedas publicas
+// pueden quedar sin resultados. El resto de las acciones solo escribe en la base.
 async function regenerar() {
   const { regenerar_diccionarios } = require('../server')
   await regenerar_diccionarios()
 }
 
+// Mismos caracteres que ignora normalizar() del buscador principal (el termino llega sin ellos)
+const CARACTERES_IGNORADOS = [';', '{', '}', '(', ')', '*', '/', '\\', '`', "'", '"']
+
+// Criterio del buscador principal sobre la columna alias: basta con que coincida alguna
+// palabra; `coincidencias` permite listar primero los que contienen mas (todas = primero).
+function armar_busqueda_alias(palabras) {
+  const columna = CARACTERES_IGNORADOS.reduce(sql => `REPLACE(${sql}, ?, '')`, 'alias')
+  const condiciones = palabras.map(p => global.knex.raw(`${columna} LIKE ?`,
+    [...CARACTERES_IGNORADOS, `%${p.replace(/[%_]/g, '\\$&')}%`]))
+  return {
+    filtrar: q => q.where(function () { for (const c of condiciones) this.orWhere(c) }),
+    coincidencias: global.knex.raw(condiciones.map(() => '(?)').join(' + '), condiciones),
+  }
+}
+
 // Con `limit` se pagina (y filtra por `search`); sin `limit` devuelve todos (compatibilidad).
+// Con `search` se ordena por cantidad de palabras coincidentes y luego por nombre.
 router.get('/agrupados/nombres', async function (req, res) {
   try {
     const search = String(req.query.search || '').trim()
@@ -261,9 +271,15 @@ router.get('/agrupados/nombres', async function (req, res) {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200)
     const page = Math.max(parseInt(req.query.page) || 1, 1)
 
+    const palabras = tokenizar(search)
+    // Un termino sin palabras utiles (solo simbolos) no encuentra nada, como en el principal
+    if (search && !palabras.length)
+      return responder_ok(res, paginar ? { rows: [], total: 0, page, limit } : { rows: [] })
+    const busqueda = palabras.length ? armar_busqueda_alias(palabras) : null
+
     const base = () => {
       const q = global.knex('alias_productos')
-      if (search) q.where('alias', 'like', `%${search}%`)
+      if (busqueda) busqueda.filtrar(q)
       return q
     }
 
@@ -273,7 +289,9 @@ router.get('/agrupados/nombres', async function (req, res) {
       total = Number(r?.total || 0)
     }
 
-    let q = base().select('alias').count({ cantidad: 'product_id' }).groupBy('alias').orderBy('alias')
+    let q = base().select('alias').count({ cantidad: 'product_id' }).groupBy('alias')
+    if (busqueda) q = q.orderBy(busqueda.coincidencias, 'desc')
+    q = q.orderBy('alias')
     if (paginar) q = q.limit(limit).offset((page - 1) * limit)
     const rows = await q
     const salida = { rows: rows.map(r => ({ alias: r.alias, cantidad: Number(r.cantidad) })) }
@@ -349,7 +367,6 @@ router.post('/agrupados/crear', async function (req, res) {
     if (nuevos.length === 0) return responder_err(res, 'Todos los productos seleccionados ya tienen ese alias')
 
     await global.knex('alias_productos').insert(nuevos.map(product_id => ({ alias: nombre, product_id })))
-    await regenerar()
     responder_ok(res, { alias: nombre, agregadas: nuevos.length, existente: !!existente })
   } catch (error) {
     console.log('[alias_productos] Error en agrupados/crear:', error)
@@ -363,7 +380,6 @@ router.post('/agrupados/eliminar', async function (req, res) {
   try {
     const cant = await global.knex('alias_productos').where({ alias }).del()
     if (cant === 0) return responder_err(res, 'El alias no existe')
-    await regenerar()
     responder_ok(res, { alias, eliminadas: cant })
   } catch (error) {
     console.log('[alias_productos] Error en agrupados/eliminar:', error)
@@ -393,7 +409,6 @@ router.post('/agrupados/renombrar', async function (req, res) {
     if (!destino) {
       await trx('alias_productos').where({ alias: actual }).update({ alias: nuevo })
       await trx.commit()
-      await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
       return responder_ok(res, { alias: nuevo, unido: false })
     }
 
@@ -414,10 +429,9 @@ router.post('/agrupados/renombrar', async function (req, res) {
     if (repetidos.length) await trx('alias_productos').where({ alias: actual }).whereIn('product_id', repetidos).del()
     await trx('alias_productos').where({ alias: actual }).update({ alias: destino.alias })
     await trx.commit()
-    await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
     responder_ok(res, { alias: destino.alias, unido: true, productos_repetidos: repetidos.length })
   } catch (error) {
-    await trx.rollback().catch(() => {}) // ya confirmada si fallo regenerar_diccionarios
+    await trx.rollback().catch(() => {})
     console.log('[alias_productos] Error en agrupados/renombrar:', error)
     responder_err(res, 'Error al renombrar el alias')
   }
@@ -458,7 +472,6 @@ router.post('/agrupados/unir', async function (req, res) {
     // El nombre interno de los productos unidos pasa a ser el alias que los agrupa
     await trx('products').whereIn('id', product_ids).update({ nombre_interno: nuevo })
     await trx.commit()
-    await regenerar().catch(err => console.log('[alias_productos] regenerar_diccionarios:', err))
     responder_ok(res, { alias: nuevo, productos: product_ids.length })
   } catch (error) {
     await trx.rollback().catch(() => {})
