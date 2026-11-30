@@ -53,6 +53,8 @@ const PERMISOS = [
   { nombre: 'indices_precios.crear',    descripcion: 'Crear índices de precios' },
   { nombre: 'indices_precios.editar',   descripcion: 'Editar índices de precios' },
   { nombre: 'indices_precios.eliminar', descripcion: 'Eliminar índices de precios' },
+  { nombre: 'productos_cat_nominal.ver',    descripcion: 'Ver vista Productos Cat Nominal' },
+  { nombre: 'productos_cat_nominal.editar', descripcion: 'Relacionar alias de productos con alias de categorías' },
 ]
 
 // Rutas del panel de administracion. El campo "componente" debe coincidir con las
@@ -73,6 +75,7 @@ const RUTAS = [
   { path: 'alias_categorias', componente: 'AbmAliasCategorias', icon: 'pi-tag', title: 'Alias de Categorías', orden_visualizacion: 6 },
   { path: 'indices_precios', componente: 'AbmIndicesPrecios', icon: 'pi-chart-line', title: 'Índices de Precios', orden_visualizacion: 7 },
   { path: 'locales', componente: 'AbmLocales', icon: 'pi-map-marker', title: 'Locales', orden_visualizacion: 8 },
+  { path: 'productos_cat_nominal', componente: 'ProductosCatNominal', icon: 'pi-link', title: 'Productos Cat Nominal', orden_visualizacion: 9 },
 ]
 
 async function seed_rbac() {

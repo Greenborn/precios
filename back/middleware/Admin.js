@@ -18,6 +18,7 @@ router.use("/alias", require("../routes/alias"))
 router.use("/alias_productos", require("../routes/alias_productos"))
 router.use("/categorias", require("../routes/categoriasAdmin"))
 router.use("/alias_categorias", require("../routes/aliasCategorias"))
+router.use("/productos_cat_nominal", require("../routes/productosCatNominal"))
 router.use("/indices_precios", require("../routes/indicesPreciosAdmin"))
 router.use("/precios_comunitarios", require("../routes/preciosComunitarios"))
 router.use("/precios_hoy", require("../routes/preciosHoy"))
@@ -85,6 +86,10 @@ var paths = [
   // Solo sesion aca: el permiso lo exige sso.requirePermission dentro del router CRUD
   { path: "/alias_categorias" },
   { path: "/alias_categorias/:id" },
+  { path: "/productos_cat_nominal/alias_productos", permisos: ["productos_cat_nominal.ver"] },
+  { path: "/productos_cat_nominal/alias_categorias", permisos: ["productos_cat_nominal.ver"] },
+  { path: "/productos_cat_nominal/alias_productos_de_categoria", permisos: ["productos_cat_nominal.ver"] },
+  { path: "/productos_cat_nominal/relacionar", permisos: ["productos_cat_nominal.editar"] },
   { path: "/indices_precios/get_all", permisos: ["indices_precios.ver"] },
   { path: "/indices_precios/alias_categoria_disponibles", permisos: ["indices_precios.ver"] },
   { path: "/indices_precios/add_one", permisos: ["indices_precios.crear"] },

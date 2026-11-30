@@ -128,6 +128,8 @@ esperado('indices_precios.eliminar', 'DELETE /admin/indices_precios/delete_one')
 esperado('precios.listar', 'GET /admin/precios_comunitarios/list')
 esperado('precios_hoy.listar', 'GET /admin/precios_hoy/list')
 esperado('locales.ver', 'GET /admin/locales/get_all')
+esperado('productos_cat_nominal.ver', 'GET /admin/productos_cat_nominal/alias_productos', 'GET /admin/productos_cat_nominal/alias_categorias', 'GET /admin/productos_cat_nominal/alias_productos_de_categoria')
+esperado('productos_cat_nominal.editar', 'POST /admin/productos_cat_nominal/relacionar')
 esperado('locales.editar', 'PUT /admin/locales/put_one')
 
 let fallos = 0
