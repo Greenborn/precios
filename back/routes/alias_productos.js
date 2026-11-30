@@ -247,17 +247,35 @@ async function regenerar() {
   await regenerar_diccionarios()
 }
 
+// Hay alias guardados que solo difieren en espacios (dobles, tabs, saltos de linea) y en
+// pantalla se ven iguales: la vista agrupada los trata como uno solo (equivale a limpiar_alias).
+const ALIAS_NORMALIZADO = "TRIM(REGEXP_REPLACE(alias_productos.alias, '[[:space:]]+', ' '))"
+
+// Filtra las filas de cualquier variante de los alias indicados (ya limpios)
+function donde_alias(q, ...nombres) {
+  return q.whereRaw(`${ALIAS_NORMALIZADO} IN (${nombres.map(() => '?').join(',')})`, nombres)
+}
+
+// Reemplaza todas las variantes de esos alias por `nombre`, sin duplicar productos
+async function reemplazar_alias(trx, nombres, nombre) {
+  const filas = await donde_alias(trx('alias_productos'), ...nombres).select('product_id')
+  const product_ids = [...new Set(filas.map(f => String(f.product_id)))]
+  await donde_alias(trx('alias_productos'), ...nombres).del()
+  await trx('alias_productos').insert(product_ids.map(product_id => ({ alias: nombre, product_id })))
+  return { product_ids, filas: filas.length }
+}
+
 // Mismos caracteres que ignora normalizar() del buscador principal (el termino llega sin ellos)
 const CARACTERES_IGNORADOS = [';', '{', '}', '(', ')', '*', '/', '\\', '`', "'", '"']
 
-// Criterio del buscador principal sobre la columna alias: basta con que coincida alguna
-// palabra; `coincidencias` permite listar primero los que contienen mas (todas = primero).
+// Cada palabra del termino debe coincidir con el alias (AND), como el buscador principal con
+// todas las palabras. `coincidencias` queda para el orden de los resultados.
 function armar_busqueda_alias(palabras) {
   const columna = CARACTERES_IGNORADOS.reduce(sql => `REPLACE(${sql}, ?, '')`, 'alias')
   const condiciones = palabras.map(p => global.knex.raw(`${columna} LIKE ?`,
     [...CARACTERES_IGNORADOS, `%${p.replace(/[%_]/g, '\\$&')}%`]))
   return {
-    filtrar: q => q.where(function () { for (const c of condiciones) this.orWhere(c) }),
+    filtrar: q => q.where(function () { for (const c of condiciones) this.andWhere(c) }),
     coincidencias: global.knex.raw(condiciones.map(() => '(?)').join(' + '), condiciones),
   }
 }
@@ -285,16 +303,20 @@ router.get('/agrupados/nombres', async function (req, res) {
 
     let total = null
     if (paginar) {
-      const r = await global.knex.count('* as total').from(base().select('alias').groupBy('alias').as('g')).first()
+      const grupos = base().select(global.knex.raw(`${ALIAS_NORMALIZADO} as nombre`)).groupByRaw(ALIAS_NORMALIZADO)
+      const r = await global.knex.count('* as total').from(grupos.as('g')).first()
       total = Number(r?.total || 0)
     }
 
-    let q = base().select('alias').count({ cantidad: 'product_id' }).groupBy('alias')
+    let q = base()
+      .select(global.knex.raw(`${ALIAS_NORMALIZADO} as nombre`))
+      .countDistinct({ cantidad: 'product_id' })
+      .groupByRaw(ALIAS_NORMALIZADO)
     if (busqueda) q = q.orderBy(busqueda.coincidencias, 'desc')
-    q = q.orderBy('alias')
+    q = q.orderBy('nombre')
     if (paginar) q = q.limit(limit).offset((page - 1) * limit)
     const rows = await q
-    const salida = { rows: rows.map(r => ({ alias: r.alias, cantidad: Number(r.cantidad) })) }
+    const salida = { rows: rows.map(r => ({ alias: r.nombre, cantidad: Number(r.cantidad) })) }
     if (paginar) Object.assign(salida, { total, page, limit })
     responder_ok(res, salida)
   } catch (error) {
@@ -307,10 +329,9 @@ router.get('/agrupados/productos_de', async function (req, res) {
   try {
     const alias = limpiar_alias(req.query.alias)
     if (!alias) return responder_ok(res, { rows: [] })
-    const rows = await global.knex('alias_productos')
+    const rows = await donde_alias(global.knex('alias_productos'), alias)
       .join('products', 'products.id', 'alias_productos.product_id')
-      .where('alias_productos.alias', alias)
-      .select('products.id as id', 'products.name as name')
+      .distinct('products.id as id', 'products.name as name')
       .orderBy('products.name')
     responder_ok(res, { rows })
   } catch (error) {
@@ -358,10 +379,10 @@ router.post('/agrupados/crear', async function (req, res) {
     if (productos.length !== ids.length) return responder_err(res, 'Algún producto seleccionado no existe')
 
     // Si el alias ya existe (sin distinguir mayusculas) se usa el nombre guardado
-    const existente = await global.knex('alias_productos')
-      .whereRaw('LOWER(alias) = ?', [alias.toLowerCase()]).first('alias')
-    const nombre = existente ? existente.alias : alias
-    const ya = new Set((await global.knex('alias_productos').where({ alias: nombre }).select('product_id'))
+    const existente = await donde_alias(global.knex('alias_productos'), alias)
+      .first(global.knex.raw(`${ALIAS_NORMALIZADO} as nombre`))
+    const nombre = existente ? existente.nombre : alias
+    const ya = new Set((await donde_alias(global.knex('alias_productos'), nombre).select('product_id'))
       .map(r => String(r.product_id)))
     const nuevos = ids.filter(id => !ya.has(id))
     if (nuevos.length === 0) return responder_err(res, 'Todos los productos seleccionados ya tienen ese alias')
@@ -378,7 +399,7 @@ router.post('/agrupados/eliminar', async function (req, res) {
   const alias = limpiar_alias(req.body?.alias)
   if (!alias) return responder_err(res, 'El alias es obligatorio')
   try {
-    const cant = await global.knex('alias_productos').where({ alias }).del()
+    const cant = await donde_alias(global.knex('alias_productos'), alias).del()
     if (cant === 0) return responder_err(res, 'El alias no existe')
     responder_ok(res, { alias, eliminadas: cant })
   } catch (error) {
@@ -395,41 +416,40 @@ router.post('/agrupados/renombrar', async function (req, res) {
 
   const trx = await global.knex.transaction()
   try {
-    const origen = await trx('alias_productos').where({ alias: actual }).select('product_id')
+    const origen = await donde_alias(trx('alias_productos'), actual).select('product_id')
     if (origen.length === 0) {
       await trx.rollback()
       return responder_err(res, 'El alias no existe')
     }
 
-    const destino = await trx('alias_productos')
-      .whereRaw('LOWER(alias) = ?', [nuevo.toLowerCase()])
-      .whereNot({ alias: actual })
-      .first('alias')
+    // La comparacion es case-insensitive: un cambio solo de mayusculas no es otro alias
+    const destino = actual.toLowerCase() === nuevo.toLowerCase() ? null
+      : await donde_alias(trx('alias_productos'), nuevo)
+        .first(trx.raw(`${ALIAS_NORMALIZADO} as nombre`))
 
-    if (!destino) {
-      await trx('alias_productos').where({ alias: actual }).update({ alias: nuevo })
-      await trx.commit()
-      return responder_ok(res, { alias: nuevo, unido: false })
-    }
-
-    if (!unir) {
+    if (destino && !unir) {
       await trx.rollback()
       return res.status(409).send({
         stat: false,
         code: 'ALIAS_EXISTE',
-        existente: destino.alias,
+        existente: destino.nombre,
         text: 'Ya existe un alias con ese nombre. ¿Querés unirlos?',
       })
     }
 
-    // Unir: se descartan los productos que el destino ya tiene (evita duplicar el par)
-    const filas_destino = await trx('alias_productos').where({ alias: destino.alias }).select('product_id')
-    const ya = new Set(filas_destino.map(r => String(r.product_id)))
-    const repetidos = origen.filter(r => ya.has(String(r.product_id))).map(r => r.product_id)
-    if (repetidos.length) await trx('alias_productos').where({ alias: actual }).whereIn('product_id', repetidos).del()
-    await trx('alias_productos').where({ alias: actual }).update({ alias: destino.alias })
+    if (!destino) {
+      await reemplazar_alias(trx, [actual], nuevo)
+      await trx.commit()
+      return responder_ok(res, { alias: nuevo, unido: false })
+    }
+
+    // Unir: los productos que ya estan en el destino no se duplican
+    const ya = new Set((await donde_alias(trx('alias_productos'), destino.nombre).select('product_id'))
+      .map(r => String(r.product_id)))
+    const repetidos = new Set(origen.map(r => String(r.product_id)).filter(id => ya.has(id)))
+    await reemplazar_alias(trx, [actual, destino.nombre], destino.nombre)
     await trx.commit()
-    responder_ok(res, { alias: destino.alias, unido: true, productos_repetidos: repetidos.length })
+    responder_ok(res, { alias: destino.nombre, unido: true, productos_repetidos: repetidos.size })
   } catch (error) {
     await trx.rollback().catch(() => {})
     console.log('[alias_productos] Error en agrupados/renombrar:', error)
@@ -451,24 +471,15 @@ router.post('/agrupados/unir', async function (req, res) {
 
   const trx = await global.knex.transaction()
   try {
-    const filas = await trx('alias_productos')
-      .where(function () {
-        this.whereIn('alias', aliases).orWhereRaw('LOWER(alias) = ?', [nuevo.toLowerCase()])
-      })
-      .select('alias', 'product_id')
-    const encontrados = new Set(filas.map(f => f.alias))
-    if (!aliases.every(a => encontrados.has(a))) {
+    const filas = await donde_alias(trx('alias_productos'), ...aliases)
+      .distinct(trx.raw(`${ALIAS_NORMALIZADO} as nombre`))
+    const encontrados = new Set(filas.map(f => f.nombre.toLowerCase()))
+    if (!aliases.every(a => encontrados.has(a.toLowerCase()))) {
       await trx.rollback()
       return responder_err(res, 'Algún alias seleccionado ya no existe')
     }
 
-    const product_ids = [...new Set(filas.map(f => String(f.product_id)))]
-    await trx('alias_productos')
-      .where(function () {
-        this.whereIn('alias', aliases).orWhereRaw('LOWER(alias) = ?', [nuevo.toLowerCase()])
-      })
-      .del()
-    await trx('alias_productos').insert(product_ids.map(product_id => ({ alias: nuevo, product_id })))
+    const { product_ids } = await reemplazar_alias(trx, [...aliases, nuevo], nuevo)
     // El nombre interno de los productos unidos pasa a ser el alias que los agrupa
     await trx('products').whereIn('id', product_ids).update({ nombre_interno: nuevo })
     await trx.commit()
