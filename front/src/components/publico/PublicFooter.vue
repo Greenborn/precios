@@ -27,6 +27,7 @@
           <ul>
             <li><router-link to="/privacidad">Política de privacidad</router-link></li>
             <li><router-link to="/uso-de-datos">Uso de datos</router-link></li>
+            <li><button type="button" class="btn btn-link p-0 text-reset" @click="avisoVisible = true">Preferencias de cookies</button></li>
           </ul>
         </nav>
       </div>
@@ -36,5 +37,6 @@
 </template>
 
 <script setup>
+import { avisoVisible } from '@/utils/consentimiento'
 const anio = new Date().getFullYear()
 </script>

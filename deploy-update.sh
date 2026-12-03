@@ -45,6 +45,9 @@ usage() {
   cat <<'EOF'
 Uso: bash deploy-update.sh [--flag=valor ...]
 
+Los valores se leen de deploy-config.json (gitignorado; ver deploy-config.example.json)
+o del archivo indicado en la variable DEPLOY_CONFIG. Los flags tienen prioridad.
+
 Flags:
   -h, --host=HOST        IP o dominio del servidor (requerido)
   -u, --user=USUARIO     Usuario SSH (requerido)
@@ -60,6 +63,22 @@ Flags:
       --git-token=TOKEN  Token PAT de GitHub (solo repos HTTPS privados)
 EOF
 }
+
+# ---------- configuración desde JSON (gitignorado) ----------
+# Ver deploy-config.example.json. Los flags de línea de comandos tienen prioridad.
+CONFIG_FILE="${DEPLOY_CONFIG:-$(cd "$(dirname "$0")" && pwd)/deploy-config.json}"
+if [ -f "$CONFIG_FILE" ]; then
+  command -v node >/dev/null || die "node no instalado (se usa para leer $CONFIG_FILE)"
+  CONFIG_VARS="$(node -e '
+const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const map = { host: "SSH_HOST", user: "SSH_USER", port: "SSH_PORT", password: "SSH_PASS", key: "SSH_KEY",
+  branch: "GIT_BRANCH", deployPath: "DEPLOY_PATH", frontPath: "FRONT_PATH", pm2Name: "PM2_NAME", runAs: "RUN_AS" };
+const q = v => "\x27" + String(v).split("\x27").join("\x27\\\x27\x27") + "\x27";
+for (const [k, name] of Object.entries(map)) if (c[k]) console.log(name + "=" + q(c[k]));
+if (c.branch) console.log("INTERACTIVE_BRANCH=no");
+' "$CONFIG_FILE")" || die "No se pudo leer $CONFIG_FILE (¿JSON válido?)"
+  eval "$CONFIG_VARS"
+fi
 
 # ---------- parseo de flags (sin parámetros posicionales) ----------
 for arg in "$@"; do
@@ -201,7 +220,8 @@ info "Registrando safe.directory para git (evita 'posesión dudosa')"
 run_remote "git config --system --add safe.directory $DEPLOY_PATH 2>&1 || true"
 run_remote "git config --system --add safe.directory $FRONT_PATH 2>&1 || true"
 
-GIT() { run_remote "git -c safe.directory='*' $@"; }
+# git corre como el dueño del deploy: es quien tiene la clave SSH de GitHub
+GIT() { run_remote "${RUN_AS:+sudo -H -u $RUN_AS }git -c safe.directory='*' $@"; }
 
 info "Cambios locales no commiteados -> git stash (backend y frontend)"
 GIT -C $DEPLOY_PATH stash 2>&1 || true
@@ -237,7 +257,7 @@ if [ -n "$RUN_AS" ]; then
 fi
 
 SUDO=""
-[ -n "$RUN_AS" ] && SUDO="sudo -u $RUN_AS"
+[ -n "$RUN_AS" ] && SUDO="sudo -H -u $RUN_AS"
 
 info "npm install en back/"
 run_remote "cd $DEPLOY_PATH/back && $SUDO npm install 2>&1" || die "Falló npm install en back/"

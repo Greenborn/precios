@@ -18,6 +18,13 @@
         <li><strong>Datos técnicos:</strong> dirección IP, tipo de navegador y registros de uso necesarios para la seguridad y el funcionamiento del servicio.</li>
       </ul>
 
+      <h2 class="h5 mt-4">Cookies y almacenamiento local</h2>
+      <ul>
+        <li><strong>Necesarias:</strong> la cookie de sesión (<code>token_agc</code>) y datos guardados en tu navegador para el inicio de sesión, tus preferencias de visualización y tu elección sobre las cookies.</li>
+        <li><strong>Analíticas (opcionales):</strong> cookies de Google Analytics (<code>_ga</code>) para medir las visitas. Sólo se usan si las aceptás, e implican el envío de datos de navegación a Google.</li>
+      </ul>
+      <p>Podés cambiar tu elección en cualquier momento desde "Preferencias de cookies", al pie del sitio.</p>
+
       <h2 class="h5 mt-4">Finalidad</h2>
       <p>Usamos los datos para operar el buscador de precios, gestionar las cargas comunitarias, mantener la seguridad del sistema y responder consultas.</p>
 
@@ -30,7 +37,7 @@
       <h2 class="h5 mt-4">Cambios</h2>
       <p>Podemos actualizar esta política. La versión vigente es la publicada en esta página.</p>
 
-      <p class="small gb-text-muted mt-4 mb-0">Última actualización: noviembre de 2026.</p>
+      <p class="small gb-text-muted mt-4 mb-0">Última actualización: diciembre de 2026.</p>
     </Card>
   </div>
 </main>

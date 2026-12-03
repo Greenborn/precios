@@ -21,6 +21,9 @@ import { aplicarTamanoTexto, leerTamanoTexto } from "./utils/tamanoTexto";
 // Antes del primer render: evita un salto de tamaño de letra al cargar.
 aplicarTamanoTexto(leerTamanoTexto());
 
+import { iniciarConsentimiento } from "./utils/consentimiento";
+iniciarConsentimiento();
+
 import Button from "./components/ui/Button.vue";
 import InputText from "./components/ui/InputText.vue";
 import InputPassword from "./components/ui/InputPassword.vue";

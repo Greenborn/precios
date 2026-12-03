@@ -1,0 +1,12 @@
+{
+  "host": "IP_O_DOMINIO",
+  "user": "root",
+  "port": "22",
+  "password": "CLAVE_SSH",
+  "key": "",
+  "branch": "PRD",
+  "deployPath": "/home/apps/ejecucion/lab_precios",
+  "frontPath": "/var/www/PRECIOS",
+  "pm2Name": "LAB_PRECIOS",
+  "runAs": "apps"
+}

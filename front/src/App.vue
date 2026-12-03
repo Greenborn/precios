@@ -15,6 +15,7 @@
     slug-proyecto="sistema_de_precios"
   />
   <!--<ChatBot></ChatBot>-->
+  <AvisoCookies />
   <Spinner :loading="storeApp.loading"></Spinner>
 </template>
 
@@ -22,6 +23,7 @@
   import { AppStore } from "./stores/app";
   import { ModalContainer } from '@greenborn/vue-greenborn-modal-manager'
   import '@greenborn/vue-greenborn-modal-manager/style.css'
+  import AvisoCookies from './components/layout/AvisoCookies.vue'
   import Spinner   from './components/layout/Spinner.vue'
   import ChatBot from "./components/layout/chatbot/ChatBot.vue"
   import { ReporteContextual } from '@greenborn/vue-greenborn-reporte-contextual'
