@@ -1,16 +1,20 @@
 const precios_negocio = require('./precios_negocio')
+const { internar } = require('../helpers/internar')
 
 // Sincroniza las caches en memoria (precios_diccio y products_category_diccio)
 // cada vez que se actualiza un precio, sin esperar a regenerar_diccionarios.
 
+// Las filas de precios_diccio ya tienen esta forma: la cache por categoría las comparte
+// por referencia (no se modifican, se reemplazan).
 function normalizar_item(ph) {
+    const nombre = internar(ph.product_name)
     return {
         id: ph.id,
-        product_id: ph.product_id,
-        branch_id: ph.branch_id,
+        product_id: internar(ph.product_id),
+        branch_id: internar(ph.branch_id),
         price: ph.price,
-        product_name: ph.product_name,
-        name: ph.product_name,
+        product_name: nombre,
+        name: nombre,
         date_time: ph.date_time,
         time: ph.time,
         es_oferta: ph.es_oferta,
@@ -18,12 +22,14 @@ function normalizar_item(ph) {
         notas: ph.notas,
         url: ph.url,
         price_id: ph.price_id,
-        user_id: ph.user_id || null,
-        user_nombre: ph.user_nombre || null,
-        user_apellido: ph.user_apellido || null,
+        user_id: internar(ph.user_id || null),
+        user_nombre: internar(ph.user_nombre || null),
+        user_apellido: internar(ph.user_apellido || null),
         negocio: !!(ph.negocio || precios_negocio.es_negocio(ph.branch_id))
     }
 }
+
+exports.normalizar_item = normalizar_item
 
 function mismo_producto_sucursal(a, b) {
     return String(a.product_id) === String(b.product_id)
@@ -52,7 +58,7 @@ exports.actualizar_precio = async function (precio_hoy) {
         const rows = await global.knex('product_category')
             .select('category_id')
             .where('product_id', precio_hoy.product_id)
-        cat_ids = rows.map(r => r.category_id)
+        cat_ids = rows.map(r => internar(r.category_id))
         global.products_category_diccio.by_product_id[precio_hoy.product_id] = cat_ids
     }
 
@@ -73,22 +79,21 @@ exports.actualizar_precio = async function (precio_hoy) {
 exports.construir_categorias = async function () {
     global.products_category_diccio = { by_product_id: {}, by_category_id: {} }
 
-    const product_category = await global.knex('product_category').select()
+    const product_category = await global.knex('product_category').select('product_id', 'category_id')
     for (const pc of product_category) {
         if (!global.products_category_diccio.by_product_id[pc.product_id])
             global.products_category_diccio.by_product_id[pc.product_id] = []
-        global.products_category_diccio.by_product_id[pc.product_id].push(pc.category_id)
+        global.products_category_diccio.by_product_id[pc.product_id].push(internar(pc.category_id))
     }
 
     for (const product_id in global.precios_diccio) {
         const cat_ids = global.products_category_diccio.by_product_id[product_id]
         if (!cat_ids) continue
         for (const row of global.precios_diccio[product_id]) {
-            const item = normalizar_item(row)
             for (const cat_id of cat_ids) {
                 if (!global.products_category_diccio.by_category_id[cat_id])
                     global.products_category_diccio.by_category_id[cat_id] = []
-                global.products_category_diccio.by_category_id[cat_id].push(item)
+                global.products_category_diccio.by_category_id[cat_id].push(row)
             }
         }
     }
@@ -109,10 +114,9 @@ exports.vincular_producto_categoria = function (product_id, category_id) {
     if (!pc.by_category_id[cid]) pc.by_category_id[cid] = []
     const arr = pc.by_category_id[cid]
     for (const row of global.precios_diccio[pid] || []) {
-        const item = normalizar_item(row)
-        const idx = arr.findIndex(e => mismo_producto_sucursal(e, item))
+        const idx = arr.findIndex(e => mismo_producto_sucursal(e, row))
         if (idx !== -1) arr.splice(idx, 1)
-        arr.push(item)
+        arr.push(row)
     }
 }
 

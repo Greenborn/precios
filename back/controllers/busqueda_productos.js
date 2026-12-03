@@ -2,6 +2,8 @@
 // Antes había un bucket por letra con cada entrada repetida ~20 veces, lo que hacía
 // carísimo agregar/eliminar (recorría todos los buckets) y la búsqueda copiaba y
 // ordenaba listas enteras por cada palabra.
+const { internar } = require('../helpers/internar')
+
 let indice = new Map()
 let lista_cache = null   // vista plana del índice, se reconstruye solo si cambió
 
@@ -42,17 +44,17 @@ function crear_entrada(p, nombre_propio) {
     const nombre = interno || nombre_propio
     return {
         'compartido': !!interno,
-        'name':       nombre,
-        'nameLower':  normalizar(nombre),
-        'product_id': p.product_id,
+        'name':       internar(nombre),
+        'nameLower':  internar(normalizar(nombre)),
+        'product_id': internar(p.product_id),
         'price':      p.price,
-        'branch_id':  p.branch_id,
+        'branch_id':  internar(p.branch_id),
         'date_time':  p.date_time,
         'time':       p.time,
         'url':        p.url || null,
-        'user_id':        p.user_id || null,
-        'user_nombre':    p.user_nombre || null,
-        'user_apellido':  p.user_apellido || null,
+        'user_id':        internar(p.user_id || null),
+        'user_nombre':    internar(p.user_nombre || null),
+        'user_apellido':  internar(p.user_apellido || null),
         'negocio':        !!p.negocio,
     }
 }

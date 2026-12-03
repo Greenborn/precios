@@ -5,6 +5,7 @@ const categorias_cache = require("./controllers/categorias_cache")
 const precios_negocio = require("./controllers/precios_negocio")
 const alias_busqueda_ctrl = require("./controllers/alias_busqueda")
 const sincronizacion_precios = require("./controllers/sincronizacion_precios")
+const { internar, reiniciar: reiniciar_pool } = require("./helpers/internar")
 const { spawn } = require('child_process')
 const path = require('path')
 
@@ -39,7 +40,6 @@ global.branch_enterprice_diccio = {}
 global.alias_busqueda = {}
 global.enterprice_diccio = {}
 global.category_diccio = {}
-global.products = []
 global.precios_diccio = {}
 global.products_diccio = {}
 global.products_diccio_id = {}
@@ -88,8 +88,9 @@ async function generar_diccio_precios(precios_hoy){
     if (global.precios_diccio[precios_hoy[i].product_id] == undefined){
       global.precios_diccio[precios_hoy[i].product_id] = []
     }
-    
-    global.precios_diccio[precios_hoy[i].product_id].push(precios_hoy[i])
+
+    // Misma forma (y luego mismo objeto) que usa la cache por categoría
+    global.precios_diccio[precios_hoy[i].product_id].push(sync_cache.normalizar_item(precios_hoy[i]))
   }
 }
 
@@ -107,15 +108,15 @@ async function regenerar_diccionarios(){
   global.products_diccio = {}
   global.products_diccio_id = {}
   global.diccio_name_category = {}
+  reiniciar_pool()
   
   console.log('[regenerar_diccionarios] Cargando datos desde la base de datos...')
   
   let locales = await global.knex('branch').select()
   let enterprice = await global.knex('enterprice').select()
   let category = await global.knex('category').select()
-  global.alias_productos = await global.knex('alias_productos').select()
-                              .join('products', 'products.id', 'alias_productos.product_id')
-  let productos_todos = await global.knex('products').select()
+  // Solo las columnas que se cachean
+  let productos_todos = await global.knex('products').select('id', 'name', 'nombre_interno')
   let precios_hoy = await global.knex('price_today').select()
   // Precios de negocios: siempre vigentes (sin ventana), reemplazan a price_today
   await precios_negocio.cargar_ids(global.knex)
@@ -132,7 +133,7 @@ async function regenerar_diccionarios(){
   console.log('[regenerar_diccionarios] Generando diccionario de categorías...')
   categorias_cache.cargar(category, product_category)
 
-  if (product_category && global.alias_productos && locales && enterprice){
+  if (product_category && locales && enterprice){
     console.log('[regenerar_diccionarios] Generando diccionarios de empresas y sucursales...')
     
     for (let i=0; i < enterprice.length; i++){
@@ -154,9 +155,12 @@ async function regenerar_diccionarios(){
       const clave = productos_todos[i].name.normalize('NFD')
                     .replace(/([^n\u0300-\u036f]|n(?!\u0303(?![\u0300-\u036f])))[\u0300-\u036f]+/gi,"$1")
                     .normalize().toLowerCase()
+      const { id, nombre_interno } = productos_todos[i]
       if (!global.products_diccio[clave])
-        global.products_diccio[clave] = productos_todos[i]
-      global.products_diccio_id[productos_todos[i].id] = productos_todos[i]
+        global.products_diccio[clave] = { id: internar(id) }
+      // El buscador solo consulta el nombre interno: el resto de los productos no se guarda
+      if (nombre_interno)
+        global.products_diccio_id[id] = { nombre_interno: internar(nombre_interno) }
     }
     
     console.log('[regenerar_diccionarios] Inicializando buscador...')
@@ -168,7 +172,7 @@ async function regenerar_diccionarios(){
   console.log('[regenerar_diccionarios] ✓ Regeneración completada exitosamente')
   console.log(`[regenerar_diccionarios] Estadísticas:`)
   console.log(`  - Precios: ${Object.keys(global.precios_diccio).length}`)
-  console.log(`  - Productos: ${Object.keys(global.products_diccio_id).length}`)
+  console.log(`  - Productos: ${Object.keys(global.products_diccio).length}`)
   console.log(`  - Sucursales: ${Object.keys(global.branchs_diccio).length}`)
   console.log(`  - Empresas: ${Object.keys(global.enterprice_diccio).length}`)
   console.log(`  - Categorías: ${Object.keys(global.category_diccio).length}`)
