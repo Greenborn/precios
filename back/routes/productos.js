@@ -10,7 +10,7 @@ const sync_cache = require("../controllers/sync_cache")
 const { obtener_o_crear_local_sin_local } = require("../helpers/locales_branch")
 const { sincronizar_comercio } = require("../controllers/comercios_cache")
 const { validar_precio } = require("../helpers/precio")
-const { validar_fecha_precio, MENSAJES_FECHA } = require('../helpers/fecha_precio')
+const { validar_fecha_precio, MENSAJES_FECHA, dia_desde_hoy } = require('../helpers/fecha_precio')
 const { es_sucursal_negocio, motivo_sucursal_negocio, registrar_descartes_csv } = require('../helpers/importacion')
 const precios_negocio = require("../controllers/precios_negocio")
 const { sincronizar_precio_negocio } = require("../controllers/sincronizacion_precios")
@@ -186,6 +186,7 @@ router.put('/cargar_nuevo_precio', async function (req, res) {
 // datos del autor, actualiza price_today y sincroniza buscador y caches en memoria.
 // Solo entra a price_today si la fecha cae dentro de la ventana hoy+ayer; lo mismo para el
 // buscador, salvo en locales de negocio, que se resincronizan siempre desde `price`.
+// Tampoco reemplaza al vigente de price_today (ni en buscador y caches) si es de un día anterior.
 // Devuelve el registro insertado o null si falla.
 async function registrar_precio_usuario(usuario, product_id, branch_id, price, fecha, notas) {
     const AHORA = (fecha instanceof Date && !isNaN(fecha.getTime())) ? fecha : new Date()
@@ -256,11 +257,18 @@ async function registrar_precio_usuario(usuario, product_id, branch_id, price, f
         const producto_db = await trx('products').where('id', product_id).first()
         const product_name = producto_db?.name || null
 
+        // true si price_today ya tiene un precio de un día posterior al de esta carga
+        let es_anterior = false
+
         if (AHORA >= AYER) {
             // Buscar si ya existe registro para product_id y branch_id
             let existe = await trx('price_today')
                 .where({ product_id: product_id, branch_id: branch_id })
+                .orderBy('date_time', 'desc')
                 .first()
+
+            // Se compara por día de Argentina, no por hora: el formulario guarda a las 12:00
+            es_anterior = !!existe && dia_desde_hoy(0, AHORA) < dia_desde_hoy(0, new Date(existe.date_time))
 
             if (!existe) {
                 await trx('price_today').insert({
@@ -280,7 +288,7 @@ async function registrar_precio_usuario(usuario, product_id, branch_id, price, f
                     "user_nombre": insert.user_nombre,
                     "user_apellido": insert.user_apellido
                 });
-            } else {
+            } else if (!es_anterior) {
                 await trx('price_today')
                     .where({ product_id: product_id, branch_id: branch_id })
                     .update({
@@ -311,7 +319,7 @@ async function registrar_precio_usuario(usuario, product_id, branch_id, price, f
                 // El precio ya está guardado: no se informa como fallido
                 console.log("error al sincronizar precio de negocio", error)
             }
-        } else if (product_name && AHORA >= AYER) {
+        } else if (product_name && AHORA >= AYER && !es_anterior) {
             busqueda_productos.agregar_a_buscador({
                 product_name: product_name,
                 product_id: product_id,

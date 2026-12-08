@@ -25,7 +25,9 @@ function normalizar_item(ph) {
         user_id: internar(ph.user_id || null),
         user_nombre: internar(ph.user_nombre || null),
         user_apellido: internar(ph.user_apellido || null),
-        negocio: !!(ph.negocio || precios_negocio.es_negocio(ph.branch_id))
+        negocio: !!(ph.negocio || precios_negocio.es_negocio(ph.branch_id)),
+        es_comunitario: !!ph.es_comunitario,
+        comunitario: ph.comunitario || null
     }
 }
 

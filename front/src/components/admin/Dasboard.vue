@@ -100,7 +100,7 @@
       seguro(arbol({ parent_id: '', search: '' })),
     ])
     totales.forEach((r, i) => { stats.value[i].value = total_de(r) })
-    precios.value = (resPrecios && resPrecios.stat && resPrecios.data?.rows) || []
+    precios.value = (resPrecios && resPrecios.status && resPrecios.data?.rows) || []
     const raices = (resArbol && resArbol.stat && resArbol.data?.rows) || []
     categoriasTop.value = [...raices]
       .filter(c => Number(c.cant_productos) > 0)

@@ -17,6 +17,8 @@ function admite_autor(precio) {
 // con_autor: false quita el autor tambien en locales comunes
 function precio_publico(precio, { con_autor = true } = {}) {
   const { user_id, user_nombre, user_apellido, ...salida } = precio
+  // El aporte adjunto pudo vencer desde que se cargó en memoria
+  if (salida.comunitario && !precios_negocio.comunitario_vigente(salida.comunitario.date_time)) salida.comunitario = null
   if (con_autor && admite_autor(precio)) {
     if (user_nombre !== undefined) salida.user_nombre = user_nombre
     if (user_apellido !== undefined) salida.user_apellido = user_apellido

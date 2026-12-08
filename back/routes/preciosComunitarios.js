@@ -140,6 +140,67 @@ router.delete('/:id', sso.requirePermission('precios.eliminar'), async function 
   }
 })
 
+// Ajustes del listado sobre lo que hace el paquete:
+//   - Sin sortField se ordena por date_time (descendente salvo que se pida sortOrder=asc).
+//   - Un valor solo-dia "YYYY-MM-DD" en un filtro de date_time (DATETIME) abarca el dia completo.
+const SOLO_DIA = /^\d{4}-\d{2}-\d{2}$/
+const es_dia = (v) => typeof v === 'string' && SOLO_DIA.test(v) && !Number.isNaN(Date.parse(v))
+const fin_del_dia = (dia) => `${dia} 23:59:59.999999`
+
+// Reescribe el filtro de date_time. "rango" se ajusta en la propia query; "igual", "distinto"
+// y "en" no se pueden expresar con los operadores del paquete: se quitan de la query y se
+// aplican en filtroBase. Lo que no se reconoce queda igual, para que lo valide el paquete.
+function ajustar_filtro_fecha(req, query) {
+  let filtros
+  try {
+    filtros = JSON.parse(query.filters)
+  } catch {
+    return
+  }
+  const crudo = filtros?.date_time
+  const filtro = typeof crudo === 'string' ? { op: 'igual', valor: crudo } : crudo
+  if (!filtro) return
+
+  if (filtro.op === 'rango') {
+    if (!es_dia(filtro.hasta)) return
+    filtros.date_time = { ...filtro, hasta: fin_del_dia(filtro.hasta) }
+  } else {
+    let valores
+    if (filtro.op === 'igual' || filtro.op === 'distinto') valores = [filtro.valor]
+    else if (filtro.op === 'en' && Array.isArray(filtro.valor) && filtro.valor.length <= 100) valores = filtro.valor
+    else return
+    const validos = valores.every((v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)))
+    if (!validos || !valores.some(es_dia)) return
+    req.filtro_dias = { negado: filtro.op === 'distinto', valores }
+    delete filtros.date_time
+  }
+  query.filters = JSON.stringify(filtros)
+}
+
+router.get('/list', function (req, res, next) {
+  const query = { ...req.query }
+  if (!query.sortField) {
+    query.sortField = 'date_time'
+    query.sortOrder = query.sortOrder || 'desc'
+  }
+  ajustar_filtro_fecha(req, query)
+  // En Express 5 req.query es un getter que vuelve a parsear: hay que redefinir la propiedad
+  Object.defineProperty(req, 'query', { value: query, configurable: true, enumerable: true })
+  next()
+})
+
+function filtro_base(req, qb) {
+  qb.whereNotNull('price.user_id')
+  if (!req.filtro_dias) return qb
+  const { negado, valores } = req.filtro_dias
+  return qb[negado ? 'whereNot' : 'where'](function () {
+    for (const v of valores) {
+      if (es_dia(v)) this.orWhereBetween('price.date_time', [`${v} 00:00:00`, fin_del_dia(v)])
+      else this.orWhere('price.date_time', v)
+    }
+  })
+}
+
 // GET /list y GET /:id - listado de solo lectura (contrato del paquete)
 router.use(createCrudRouter({
   knex: global.knex,
@@ -148,7 +209,7 @@ router.use(createCrudRouter({
   tabla: 'price',
   pk: 'id',
   soloLectura: true,
-  filtroBase: (req, qb) => qb.whereNotNull('price.user_id'),
+  filtroBase: filtro_base,
   joins: [
     { tabla: 'products', alias: 'pr', on: ['product_id', 'id'], tipo: 'left' },
     { tabla: 'branch', alias: 'b', on: ['branch_id', 'id'], tipo: 'left' },

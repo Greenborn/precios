@@ -45,7 +45,11 @@
                             <div class="fw-semibold">{{ precio?.branch?.enterprise?.name }}</div>
                             <small class="gb-text-muted"><Icon name="bi-clock" /> {{ formateaFecha(precio?.date_time) }}</small>
                         </div>
-                        <span class="cat-precio__valor gb-num">${{ formatMoney(precio?.price) }}</span>
+                        <div class="text-end">
+                            <span class="cat-precio__valor gb-num">${{ formatMoney(precio?.price) }}</span>
+                            <div v-if="precio?.es_comunitario" class="small gb-text-muted"><Icon name="bi-people-fill" /> Precio comunitario</div>
+                            <div v-if="precio?.comunitario" class="small gb-text-muted"><Icon name="bi-people-fill" /> Precio comunitario: <span class="gb-num">${{ formatMoney(precio.comunitario.price) }}</span></div>
+                        </div>
                     </li>
                     <li v-if="!cat.precios?.length" class="cat-precio gb-text-muted small">Sin precios registrados</li>
                 </ul>

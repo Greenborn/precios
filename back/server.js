@@ -187,7 +187,7 @@ function purgar_caches_vencidas(){
     const quitados = busqueda_productos.purgar_anteriores(AYER)
     const lim = AYER.getTime()
     // Los precios de negocios (r.negocio) no se purgan por antigüedad
-    const vigente = r => r.negocio === true || (() => { const t = new Date(r.date_time).getTime(); return isNaN(t) || t >= lim })()
+    const vigente = r => (r.negocio === true && !r.es_comunitario) || (() => { const t = new Date(r.date_time).getTime(); return isNaN(t) || t >= lim })()
     for (const pid in global.precios_diccio) {
       global.precios_diccio[pid] = global.precios_diccio[pid].filter(vigente)
       if (global.precios_diccio[pid].length === 0) delete global.precios_diccio[pid]

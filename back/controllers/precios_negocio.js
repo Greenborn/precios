@@ -54,14 +54,41 @@ function columnas_precio() {
 
 // Consulta (builder, sin ejecutar) del último precio de cada (product_id, branch_id)
 // para el conjunto de sucursales `ids`. Permite paginar/contar desde el llamador.
-function consulta_ultimos_precios(knex, ids) {
+// Precio propio: cargado por el dueño del local (o sin autor). El resto son aportes comunitarios,
+// que nunca reemplazan al del negocio.
+function filtrar_origen(consulta, tabla, comunidad) {
+  const dueño = `(SELECT propietario_id FROM branch WHERE branch.id = ${tabla}.branch_id)`
+  return consulta.whereRaw(comunidad
+    ? `${tabla}.user_id IS NOT NULL AND ${tabla}.user_id <> ${dueño}`
+    : `(${tabla}.user_id IS NULL OR ${tabla}.user_id = ${dueño})`)
+}
+
+// Los aportes comunitarios solo valen hoy y ayer, como en el resto de los locales
+function comunitario_vigente(fecha) {
+  const ayer = new Date()
+  ayer.setHours(0, 0, 0, 0)
+  ayer.setDate(ayer.getDate() - 1)
+  return new Date(fecha) >= ayer
+}
+
+// El precio del negocio manda y el comunitario vigente viaja adjunto, sin autor. Sin precio
+// propio, el comunitario vigente se muestra marcado como tal.
+function unir_origenes(propio, comunidad) {
+  const aporte = comunidad && comunitario_vigente(comunidad.date_time) ? comunidad : null
+  if (!propio) return aporte ? { ...aporte, es_comunitario: true } : undefined
+  return { ...propio, comunitario: aporte ? { price: aporte.price, date_time: aporte.date_time } : null }
+}
+
+function consulta_ultimos_precios(knex, ids, { comunidad = false } = {}) {
   const sub = knex('price')
     .whereIn('branch_id', ids)
+    .modify(filtrar_origen, 'price', comunidad)
     .select('product_id', 'branch_id')
     .max('date_time as max_dt')
     .groupBy('product_id', 'branch_id')
 
   return knex('price')
+    .modify(filtrar_origen, 'price', comunidad)
     .join(sub.as('latest'), function () {
       this.on('price.product_id', '=', 'latest.product_id')
           .on('price.branch_id', '=', 'latest.branch_id')
@@ -76,6 +103,7 @@ function consulta_ultimos_precios(knex, ids) {
         .whereRaw('p2.branch_id = price.branch_id')
         .whereRaw('p2.date_time = price.date_time')
         .whereRaw('p2.id > price.id')
+        .modify(filtrar_origen, 'p2', comunidad)
     })
     .select(columnas_precio())
 }
@@ -83,21 +111,28 @@ function consulta_ultimos_precios(knex, ids) {
 // Precio vigente de un producto en un local de negocio (undefined si no le queda ninguno)
 async function ultimo_precio(knex, product_id, branch_id) {
   // Consulta directa por producto: se ejecuta en cada escritura y price no tiene indice por branch_id
-  return knex('price')
+  const ultimo = (comunidad) => knex('price')
     .join('products', 'products.id', 'price.product_id')
     .where('price.product_id', product_id)
     .where('price.branch_id', branch_id)
+    .modify(filtrar_origen, 'price', comunidad)
     .orderBy('price.date_time', 'desc')
     .orderBy('price.id', 'desc')
     .select(columnas_precio())
     .first()
+  return unir_origenes(await ultimo(false), await ultimo(true))
 }
 
 // Último precio de cada (product_id, branch_id) de sucursales de negocios, sin ventana
 async function ultimos_precios(knex) {
   const ids = [...ids_negocio]
   if (!ids.length) return []
-  return consulta_ultimos_precios(knex, ids)
+  const mapa = (filas) => new Map(filas.map(r => [clave(r.product_id, r.branch_id), r]))
+  const propios = mapa(await consulta_ultimos_precios(knex, ids))
+  const comunidad = mapa(await consulta_ultimos_precios(knex, ids, { comunidad: true }))
+  return [...new Set([...propios.keys(), ...comunidad.keys()])]
+    .map(k => unir_origenes(propios.get(k), comunidad.get(k)))
+    .filter(Boolean)
 }
 
 // Combina filas de price_today con los precios de negocios: para una clave que es
@@ -112,4 +147,4 @@ async function combinar(knex, filas) {
   return [...resto, ...negocio.map(r => ({ ...r, negocio: true }))]
 }
 
-module.exports = { cargar_ids, es_negocio, marcar, ultimo_precio, ultimos_precios, consulta_ultimos_precios, combinar }
+module.exports = { comunitario_vigente, cargar_ids, es_negocio, marcar, ultimo_precio, ultimos_precios, consulta_ultimos_precios, combinar }

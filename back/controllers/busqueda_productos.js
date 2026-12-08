@@ -56,6 +56,8 @@ function crear_entrada(p, nombre_propio) {
         'user_nombre':    internar(p.user_nombre || null),
         'user_apellido':  internar(p.user_apellido || null),
         'negocio':        !!p.negocio,
+        'es_comunitario': !!p.es_comunitario,
+        'comunitario':    p.comunitario || null,
     }
 }
 
@@ -147,7 +149,7 @@ exports.purgar_anteriores = function(limite) {
         const quedan = arr.filter(item => {
             const t = new Date(item.date_time).getTime()
             // Los precios de negocios no se purgan por antigüedad
-            if (!item.negocio && !isNaN(t) && t < lim) { quitados.push(item); return false }
+            if ((!item.negocio || item.es_comunitario) && !isNaN(t) && t < lim) { quitados.push(item); return false }
             return true
         })
         if (quedan.length === 0) indice.delete(k)
@@ -206,7 +208,9 @@ exports.busqueda = async function( termino, limit = -1 ) {
         'url':e.url,
         'user_id':e.user_id,
         'user_nombre':e.user_nombre,
-        'user_apellido':e.user_apellido
+        'user_apellido':e.user_apellido,
+        'es_comunitario':e.es_comunitario,
+        'comunitario':e.comunitario
     }))
 }
 
@@ -279,7 +283,9 @@ exports.busqueda_ranking = function( termino, orden ) {
         'user_apellido':e.user_apellido,
         'grupo': grupo,
         'coincidencias': n,
-        'compartido': e.compartido
+        'compartido': e.compartido,
+        'es_comunitario':e.es_comunitario,
+        'comunitario':e.comunitario
     }))
 }
 

@@ -5,6 +5,7 @@
         <p class="pub-price-card__price gb-num" v-if="resultado?.price != -1">
           {{ resultado?.tipo == "ALQUILER" ? resultado.moneda : "$" }} {{ formatMoney(resultado?.price) }}
         </p>
+        <Badge v-if="resultado?.es_comunitario" tone="info" size="sm" icon="bi-people-fill" label="Precio comunitario" />
         <p class="pub-price-card__price" v-if="resultado?.caracteristicas?.promo_cnt && resultado?.price == -1">
           {{ resultado?.caracteristicas?.promo_cnt }}
         </p>
@@ -17,6 +18,12 @@
     </div>
 
     <h3 class="pub-price-card__name fs-6" v-html="nombreResaltado"></h3>
+
+    <p class="mb-0 small d-flex flex-wrap align-items-center gap-2" v-if="resultado?.comunitario">
+      <Badge tone="info" size="sm" icon="bi-people-fill" label="Precio comunitario" />
+      <span class="gb-num">$ {{ formatMoney(resultado.comunitario.price) }}</span>
+      <span class="gb-text-muted">{{ new Date(resultado.comunitario.date_time).toLocaleDateString('es-AR') }} · no informado por el comercio</span>
+    </p>
 
     <p class="pub-price-card__note mb-0"
        v-if="(resultado?.notas != '' && resultado?.notas != null) || resultado?.caracteristicas?.desde || resultado?.caracteristicas?.hasta">
