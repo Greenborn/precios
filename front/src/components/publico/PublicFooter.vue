@@ -31,7 +31,7 @@
           </ul>
         </nav>
       </div>
-      <div class="pub-footer__bottom">© {{ anio }} Precios de Tandil · <a href="https://greenborn.com.ar" target="_blank" rel="noopener noreferrer">Greenborn</a></div>
+      <div class="pub-footer__bottom">© {{ anio }} Precios de Tandil · <a href="https://greenborn.com.ar" target="_blank" rel="noopener noreferrer">Greenborn</a> · v{{ version }}</div>
     </div>
   </footer>
 </template>
@@ -39,4 +39,5 @@
 <script setup>
 import { avisoVisible } from '@/utils/consentimiento'
 const anio = new Date().getFullYear()
+const version = __APP_VERSION__
 </script>
