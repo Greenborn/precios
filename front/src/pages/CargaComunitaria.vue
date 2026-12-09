@@ -87,12 +87,9 @@
                         </div>
                         <div class="col-12 col-sm-6 col-lg-3">
                             <label :for="'product_price' + index" class="form-label small mb-1">Precio</label>
-                            <div class="input-group">
-                                <span class="input-group-text">$</span>
-                                <input type="text" inputmode="decimal" class="form-control gb-num" :id="'product_price' + index" v-model="product.precio" placeholder="1000"
-                                       :class="{ 'is-invalid': errores_filas[index]?.precio }" :aria-invalid="errores_filas[index]?.precio ? 'true' : 'false'"
-                                       @input="limpiar_error_fila(index, 'precio')">
-                            </div>
+                            <GbMoneyInput :id="'product_price' + index" v-model="product.precio" placeholder="1.000" ariaLabel="Precio" :maxEnteros="8"
+                                          class="gb-num" :class="{ 'is-invalid': errores_filas[index]?.precio }"
+                                          @input="limpiar_error_fila(index, 'precio')" />
                             <div v-if="errores_filas[index]?.precio" class="invalid-feedback d-block">{{ errores_filas[index].precio }}</div>
                         </div>
                     </div>
@@ -115,6 +112,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import PublicTopBar from "../components/publico/PublicTopBar.vue";
 import PublicFooter from "../components/publico/PublicFooter.vue";
+import { GbMoneyInput } from "@greenborn/vue-greenborn-money-input";
+import "@greenborn/vue-greenborn-money-input/style.css";
 import InputSugerencias from "../components/genericos/InputSugerencias.vue";
 import { cargar_precios_formulario, sugerencias_comercios, sugerencias_direcciones } from '../api/public/publicEndpoints'
 import { getToken, getUserInfo, setUserInfo } from '../utils/auth'
@@ -131,7 +130,7 @@ const datos_formulario = ref({
     "direccion":"",
     "fecha": dia_desde_hoy(),
     "productos": [
-        { nombre: "", marca: "", presentacion: "", precio: "" }
+        { nombre: "", marca: "", presentacion: "", precio: null }
     ]
 })
 
@@ -209,7 +208,7 @@ onMounted(async () => {
 
 function agregar(){
     datos_formulario.value.productos.push({
-        nombre: "", marca: "", presentacion: "", precio: ""
+        nombre: "", marca: "", presentacion: "", precio: null
     })
 }
 
@@ -254,7 +253,7 @@ async function enviar(){
             "direccion":"",
             "fecha": dia_desde_hoy(),
             "productos": [
-                { nombre: "", marca: "", presentacion: "", precio: "" }
+                { nombre: "", marca: "", presentacion: "", precio: null }
             ]
         }
         mensajeExito.value = mensaje
@@ -275,6 +274,7 @@ async function enviar(){
 </script>
 
 <style scoped>
+.is-invalid :deep(.gb-money-input__campo) { border-color: var(--bs-form-invalid-border-color, #dc3545); }
 .producto-row { display: flex; align-items: flex-end; gap: var(--gb-space-3); padding: var(--gb-space-3) 0; border-bottom: 1px solid var(--gb-border); }
 .producto-row:last-child { border-bottom: 0; }
 .producto-row__num { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center;
