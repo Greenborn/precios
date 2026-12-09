@@ -124,6 +124,7 @@ async function obtener_o_crear_local_sin_local(knex, usuario) {
         codigo,
         publicado: false,
         sin_local: 1,
+        origen: 'usuario',
       })
       return Number(nuevoId)
     })
@@ -172,6 +173,7 @@ function createLocalesRepoBranch(knex) {
           enterprise_id: Number(enterpriseId),
           codigo,
           publicado: true,
+          origen: 'usuario',
         })
         return Number(id)
       })

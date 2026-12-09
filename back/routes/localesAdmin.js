@@ -14,11 +14,18 @@ function responder_err(res, text) {
   return res.status(200).send({ stat: false, text })
 }
 
+const ORIGENES = {
+  colaborativa: 'Carga colaborativa',
+  usuario: 'Cuenta de usuario',
+  importacion: 'Importación masiva',
+}
+
 const FIELDS_DEF_LOCALES = [
   { field: 'id',        headerName: 'ID',        hide: true },
   { field: 'nombre',    headerName: 'Local',     sortable: true },
   { field: 'comercio',  headerName: 'Comercio',  sortable: true },
   { field: 'ciudad',    headerName: 'Ciudad',    sortable: true },
+  { field: 'origen',    headerName: 'Origen',    sortable: true },
   { field: 'publicado', headerName: 'Publicado', sortable: true },
 ]
 
@@ -41,6 +48,7 @@ router.get('/get_all', async function (req, res) {
     comercio: 'enterprice.name',
     ciudad: 'branch.city',
     publicado: 'branch.publicado',
+    origen: 'branch.origen',
   }
   const orderColumn = SORT_COLUMNS[sortField] || SORT_COLUMNS.nombre
 
@@ -63,13 +71,14 @@ router.get('/get_all', async function (req, res) {
         'branch.branch_name as nombre',
         'enterprice.name as comercio',
         'branch.city as ciudad',
-        'branch.publicado as publicado'
+        'branch.publicado as publicado',
+        'branch.origen as origen'
       )
       .orderBy(orderColumn, sortOrder)
       .offset((page - 1) * pageSize)
       .limit(pageSize)
 
-    const rows = filas.map((f) => ({ ...f, publicado: !!f.publicado }))
+    const rows = filas.map((f) => ({ ...f, origen: ORIGENES[f.origen] || 'Sin dato', publicado: !!f.publicado }))
     responder_ok(res, { rows, fields_def: FIELDS_DEF_LOCALES, total, page, pageSize })
   } catch (error) {
     console.log('[locales_admin] Error en get_all:', error)

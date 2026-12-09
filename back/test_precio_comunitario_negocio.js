@@ -28,6 +28,10 @@ async function main() {
     for (const c of ['id', 'product_id', 'date_time', 'time', 'notas', 'url', 'user_nombre', 'user_apellido']) t.string(c)
     for (const c of ['price', 'branch_id', 'es_oferta', 'confiabilidad', 'user_id']) t.integer(c)
   })
+  await knex.schema.createTable('precios_negocio', t => {
+    for (const c of ['id', 'product_id', 'date_time']) t.string(c)
+    for (const c of ['usuario_id', 'branch_id']) t.integer(c)
+  })
   await knex('branch').insert({ id: 1, propietario_id: 10 })
   await knex('products').insert([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }])
   const hoy = new Date().toISOString()
@@ -37,6 +41,9 @@ async function main() {
     fila('2', 'a', 80, 20, hoy),
     fila('3', 'b', 50, 20, hoy),
   ])
+  await knex('precios_negocio').insert({ id: '1', product_id: 'a', usuario_id: 10, branch_id: 1, date_time: '2020-01-01T00:00:00.000Z' })
+  // Un precio sin autor (importado) no cuenta como precio del negocio, aunque sea más nuevo
+  await knex('price').insert(fila('4', 'a', 999, null, hoy))
   await precios_negocio.cargar_ids(knex)
 
   const a = await precios_negocio.ultimo_precio(knex, 'a', 1)

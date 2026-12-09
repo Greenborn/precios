@@ -68,7 +68,7 @@ const PRECIO = `id TEXT PRIMARY KEY, product_id TEXT, branch_id INTEGER, price R
 db.exec(`
 CREATE TABLE price (${PRECIO});
 CREATE TABLE price_today (${PRECIO}, price_id TEXT, product_name TEXT);
-CREATE TABLE precios_negocio (id TEXT PRIMARY KEY, usuario_id INTEGER, product_id TEXT, branch_id INTEGER, price REAL);
+CREATE TABLE precios_negocio (id TEXT PRIMARY KEY, usuario_id INTEGER, product_id TEXT, branch_id INTEGER, price REAL, date_time TEXT);
 CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT);
 CREATE TABLE product_category (product_id TEXT, category_id INTEGER);
 CREATE TABLE branch (id INTEGER PRIMARY KEY, propietario_id INTEGER, enterprise_id INTEGER);
@@ -131,7 +131,7 @@ async function preparar() {
         for (const [id, price, dias, user_id] of precios) {
             const fila = { id, product_id: producto, branch_id: local, price, date_time: hace(dias), user_id }
             await global.knex('price').insert(fila)
-            if (user_id === USUARIO) await global.knex('precios_negocio').insert({ id, usuario_id: user_id, product_id: producto, branch_id: local, price })
+            if (user_id === USUARIO || locales.some((l) => l.id === local && l.propietario_id === user_id)) await global.knex('precios_negocio').insert({ id, usuario_id: user_id, product_id: producto, branch_id: local, price, date_time: fila.date_time })
             if (id === en_hoy) {
                 const hoy = { ...fila, id: `hoy-${id}`, price_id: id, product_name: `Arroz ${producto}` }
                 await global.knex('price_today').insert(hoy)

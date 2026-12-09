@@ -50,7 +50,8 @@ router.post('/', async function (req, res) {
                 address: DATOS_BRANCH.address || null,
                 latitude: DATOS_BRANCH.latitude || null,
                 longitude: DATOS_BRANCH.longitude || null,
-                city: DATOS_BRANCH.city || null
+                city: DATOS_BRANCH.city || null,
+                origen: 'importacion'
             })
             nuevoBranchId = Number(insertBranchId)
 

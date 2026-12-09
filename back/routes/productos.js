@@ -453,7 +453,7 @@ async function resolver_comercio_form(nombre_comercio, direccion = '') {
                     .first()
             if (!sucursal) {
                 const [bid] = await global.knex('branch').insert({
-                    branch_name: empresa.name, enterprise_id: empresa.id, address: direccion || null
+                    branch_name: empresa.name, enterprise_id: empresa.id, address: direccion || null, origen: 'colaborativa'
                 })
                 sucursal = { id: Number(bid) }
                 await sincronizar_comercio(global.knex, { branch_id: sucursal.id })
@@ -465,7 +465,8 @@ async function resolver_comercio_form(nombre_comercio, direccion = '') {
         try {
             const [eid] = await trx('enterprice').insert({ name: nombre_comercio, active: true })
             const [bid] = await trx('branch').insert({
-                branch_name: nombre_comercio, enterprise_id: Number(eid), address: direccion || null
+                branch_name: nombre_comercio, enterprise_id: Number(eid), address: direccion || null,
+                origen: 'colaborativa'
             })
             await trx.commit()
 

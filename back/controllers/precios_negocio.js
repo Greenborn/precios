@@ -2,9 +2,9 @@
 // Estos precios SIEMPRE están vigentes en caches y buscador: no los descarta la
 // ventana hoy+ayer ni la purga, y no dependen de que sean el último precio cargado
 // en price_today. Para cada (product_id, branch_id) de un negocio vale el último
-// registro de `price`; al cargar uno nuevo, el anterior queda invalidado (se
+// registro cargado por su dueño; al cargar uno nuevo, el anterior queda invalidado (se
 // reemplaza en caches y buscador).
-// `price` es la unica fuente para negocios: price_today solo conserva hoy y ayer para
+// La fuente de los precios propios es precios_negocio: price_today solo conserva hoy y ayer para
 // todos los locales (puede tener filas de negocio, pero nada depende de ellas).
 
 // Conjunto de sucursales de negocios, para consultas síncronas (buscador, caches)
@@ -52,15 +52,23 @@ function columnas_precio() {
   ]
 }
 
-// Consulta (builder, sin ejecutar) del último precio de cada (product_id, branch_id)
-// para el conjunto de sucursales `ids`. Permite paginar/contar desde el llamador.
-// Precio propio: cargado por el dueño del local (o sin autor). El resto son aportes comunitarios,
-// que nunca reemplazan al del negocio.
+// Precio propio: el cargado desde el perfil del dueño para su local. Se busca en
+// precios_negocio (tabla chica) y de price solo se leen esas filas por clave primaria.
+// Aporte comunitario: el cargado en el local por otro usuario (price, indice por user_id).
+// Los precios sin autor (importados) no cuentan como ninguno de los dos.
 function filtrar_origen(consulta, tabla, comunidad) {
+  const columna = comunidad ? `${tabla}.user_id` : `${tabla}.usuario_id`
   const dueño = `(SELECT propietario_id FROM branch WHERE branch.id = ${tabla}.branch_id)`
   return consulta.whereRaw(comunidad
-    ? `${tabla}.user_id IS NOT NULL AND ${tabla}.user_id <> ${dueño}`
-    : `(${tabla}.user_id IS NULL OR ${tabla}.user_id = ${dueño})`)
+    ? `${columna} IS NOT NULL AND ${columna} <> ${dueño}`
+    : `${columna} = ${dueño}`)
+}
+
+// Origen de la consulta: `o` es la tabla que decide qué filas entran
+function desde_origen(knex, comunidad) {
+  return comunidad
+    ? { o: 'price', consulta: knex('price') }
+    : { o: 'precios_negocio', consulta: knex('precios_negocio').join('price', 'price.id', 'precios_negocio.id') }
 }
 
 // Los aportes comunitarios solo valen hoy y ayer, como en el resto de los locales
@@ -79,30 +87,33 @@ function unir_origenes(propio, comunidad) {
   return { ...propio, comunitario: aporte ? { price: aporte.price, date_time: aporte.date_time } : null }
 }
 
+// Consulta (builder, sin ejecutar) del último precio de cada (product_id, branch_id)
+// para el conjunto de sucursales `ids`. Permite paginar/contar desde el llamador.
 function consulta_ultimos_precios(knex, ids, { comunidad = false } = {}) {
-  const sub = knex('price')
+  const { o, consulta } = desde_origen(knex, comunidad)
+  const sub = knex(o)
     .whereIn('branch_id', ids)
-    .modify(filtrar_origen, 'price', comunidad)
+    .modify(filtrar_origen, o, comunidad)
     .select('product_id', 'branch_id')
     .max('date_time as max_dt')
     .groupBy('product_id', 'branch_id')
 
-  return knex('price')
-    .modify(filtrar_origen, 'price', comunidad)
+  return consulta
+    .modify(filtrar_origen, o, comunidad)
     .join(sub.as('latest'), function () {
-      this.on('price.product_id', '=', 'latest.product_id')
-          .on('price.branch_id', '=', 'latest.branch_id')
-          .on('price.date_time', '=', 'latest.max_dt')
+      this.on(`${o}.product_id`, '=', 'latest.product_id')
+          .on(`${o}.branch_id`, '=', 'latest.branch_id')
+          .on(`${o}.date_time`, '=', 'latest.max_dt')
     })
     .join('products', 'products.id', 'price.product_id')
-    .whereIn('price.branch_id', ids)
+    .whereIn(`${o}.branch_id`, ids)
     // Desempate: si hay dos precios con la misma date_time, se queda solo el de mayor id
     .whereNotExists(function () {
-      this.select(knex.raw('1')).from('price as p2')
-        .whereRaw('p2.product_id = price.product_id')
-        .whereRaw('p2.branch_id = price.branch_id')
-        .whereRaw('p2.date_time = price.date_time')
-        .whereRaw('p2.id > price.id')
+      this.select(knex.raw('1')).from(`${o} as p2`)
+        .whereRaw(`p2.product_id = ${o}.product_id`)
+        .whereRaw(`p2.branch_id = ${o}.branch_id`)
+        .whereRaw(`p2.date_time = ${o}.date_time`)
+        .whereRaw(`p2.id > ${o}.id`)
         .modify(filtrar_origen, 'p2', comunidad)
     })
     .select(columnas_precio())
@@ -110,16 +121,18 @@ function consulta_ultimos_precios(knex, ids, { comunidad = false } = {}) {
 
 // Precio vigente de un producto en un local de negocio (undefined si no le queda ninguno)
 async function ultimo_precio(knex, product_id, branch_id) {
-  // Consulta directa por producto: se ejecuta en cada escritura y price no tiene indice por branch_id
-  const ultimo = (comunidad) => knex('price')
-    .join('products', 'products.id', 'price.product_id')
-    .where('price.product_id', product_id)
-    .where('price.branch_id', branch_id)
-    .modify(filtrar_origen, 'price', comunidad)
-    .orderBy('price.date_time', 'desc')
-    .orderBy('price.id', 'desc')
-    .select(columnas_precio())
-    .first()
+  const ultimo = (comunidad) => {
+    const { o, consulta } = desde_origen(knex, comunidad)
+    return consulta
+      .join('products', 'products.id', 'price.product_id')
+      .where(`${o}.product_id`, product_id)
+      .where(`${o}.branch_id`, branch_id)
+      .modify(filtrar_origen, o, comunidad)
+      .orderBy(`${o}.date_time`, 'desc')
+      .orderBy(`${o}.id`, 'desc')
+      .select(columnas_precio())
+      .first()
+  }
   return unir_origenes(await ultimo(false), await ultimo(true))
 }
 

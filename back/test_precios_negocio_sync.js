@@ -67,7 +67,7 @@ CREATE TABLE price (id TEXT PRIMARY KEY, product_id TEXT, branch_id INTEGER, pri
   es_oferta INTEGER, confiabilidad INTEGER, notas TEXT, url TEXT, user_id INTEGER, user_nombre TEXT, user_apellido TEXT);
 CREATE TABLE price_today (id TEXT PRIMARY KEY, price_id TEXT, product_id TEXT, branch_id INTEGER, product_name TEXT, price REAL,
   date_time TEXT, time TEXT, es_oferta INTEGER, confiabilidad INTEGER, notas TEXT, url TEXT, user_id INTEGER, user_nombre TEXT, user_apellido TEXT);
-CREATE TABLE precios_negocio (id TEXT PRIMARY KEY, usuario_id INTEGER, product_id TEXT, branch_id INTEGER, price REAL, actualizado_el TEXT);
+CREATE TABLE precios_negocio (id TEXT PRIMARY KEY, usuario_id INTEGER, product_id TEXT, branch_id INTEGER, price REAL, date_time TEXT, actualizado_el TEXT);
 CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT);
 CREATE TABLE product_category (product_id TEXT, category_id INTEGER);
 CREATE TABLE branch (id INTEGER PRIMARY KEY, propietario_id INTEGER);
@@ -83,7 +83,7 @@ async function preparar({ local = NEGOCIO, precios, en_hoy = null, mostrado }) {
     for (const [id, precio, dia] of precios) {
         const fecha = `2020-01-0${dia} 10:00:00`
         await global.knex('price').insert({ id, product_id: PROD, branch_id: local, price: precio, date_time: fecha, user_id: USUARIO })
-        await global.knex('precios_negocio').insert({ id, usuario_id: USUARIO, product_id: PROD, branch_id: local, price: precio })
+        await global.knex('precios_negocio').insert({ id, usuario_id: USUARIO, product_id: PROD, branch_id: local, price: precio, date_time: fecha })
         if (id === en_hoy) {
             await global.knex('price_today').insert({ id: 'hoy-1', price_id: id, product_id: PROD, branch_id: local, product_name: 'Arroz', price: precio, date_time: fecha, user_id: USUARIO })
         }
