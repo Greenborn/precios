@@ -1,8 +1,8 @@
 // ABM de precios cargados por usuarios (solo rol administrador).
 //
 // Migracion parcial sobre @greenborn/express-greenborn-crud:
-//   - Listado: GET /list y GET /:id del paquete (soloLectura), con filtroBase que deja
-//     solo precios cargados por usuarios y joins de lectura.
+//   - Listado: GET /list y GET /:id del paquete (soloLectura) sobre la vista
+//     v_precios_comunitarios (solo precios cargados por usuarios, con sus nombres).
 //   - Borrado: DELETE /:id propio. No se delega al paquete porque la eliminacion restaura
 //     el precio anterior (solo si es de hoy o ayer) en price_today, borra la copia de
 //     precios_negocio y sincroniza buscador y caches en memoria.
@@ -190,13 +190,12 @@ router.get('/list', function (req, res, next) {
 })
 
 function filtro_base(req, qb) {
-  qb.whereNotNull('price.user_id')
   if (!req.filtro_dias) return qb
   const { negado, valores } = req.filtro_dias
   return qb[negado ? 'whereNot' : 'where'](function () {
     for (const v of valores) {
-      if (es_dia(v)) this.orWhereBetween('price.date_time', [`${v} 00:00:00`, fin_del_dia(v)])
-      else this.orWhere('price.date_time', v)
+      if (es_dia(v)) this.orWhereBetween('v_precios_comunitarios.date_time', [`${v} 00:00:00`, fin_del_dia(v)])
+      else this.orWhere('v_precios_comunitarios.date_time', v)
     }
   })
 }
@@ -206,23 +205,17 @@ router.use(createCrudRouter({
   knex: global.knex,
   sso,
   recurso: 'precios',
-  tabla: 'price',
+  tabla: 'v_precios_comunitarios',
   pk: 'id',
   soloLectura: true,
   filtroBase: filtro_base,
-  joins: [
-    { tabla: 'products', alias: 'pr', on: ['product_id', 'id'], tipo: 'left' },
-    { tabla: 'branch', alias: 'b', on: ['branch_id', 'id'], tipo: 'left' },
-    { tabla: 'enterprice', alias: 'e', on: ['b.enterprise_id', 'id'], tipo: 'left' },
-    { tabla: 'usuarios', alias: 'u', on: ['user_id', 'id'], tipo: 'left' },
-  ],
   campos: [
     { field: 'date_time', headerName: 'Fecha', type: 'date', sortable: true, filterable: true },
-    { field: 'product_name', headerName: 'Producto', type: 'text', columna: 'pr.name', sortable: true, filterable: true, searchable: true },
-    { field: 'empresa_name', headerName: 'Comercio', type: 'text', columna: 'e.name', filterable: true, searchable: true },
+    { field: 'product_name', headerName: 'Producto', type: 'text', sortable: true, filterable: true, searchable: true },
+    { field: 'empresa_name', headerName: 'Comercio', type: 'text', filterable: true, searchable: true },
     { field: 'price', headerName: 'Precio', type: 'number', sortable: true, filterable: true },
-    { field: 'cargado_por', headerName: 'Cargado por', type: 'text', columna: 'u.name', filterable: true, searchable: true },
-    { field: 'user_email', headerName: 'Email usuario', type: 'text', columna: 'u.email', filterable: true, searchable: true },
+    { field: 'cargado_por', headerName: 'Cargado por', type: 'text', filterable: true, searchable: true },
+    { field: 'user_email', headerName: 'Email usuario', type: 'text', filterable: true, searchable: true },
   ],
   logger: console,
 }))

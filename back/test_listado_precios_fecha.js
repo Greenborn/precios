@@ -41,6 +41,7 @@ CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT);
 CREATE TABLE branch (id INTEGER PRIMARY KEY, enterprise_id INTEGER);
 CREATE TABLE enterprice (id INTEGER PRIMARY KEY, name TEXT);
 CREATE TABLE usuarios (id INTEGER PRIMARY KEY, name TEXT, email TEXT);
+CREATE VIEW v_precios_comunitarios AS SELECT price.id, price.date_time, price.price, price.product_id, price.branch_id, price.user_id, pr.name AS product_name, e.name AS empresa_name, u.name AS cargado_por, u.email AS user_email FROM price LEFT JOIN products pr ON pr.id = price.product_id LEFT JOIN branch b ON b.id = price.branch_id LEFT JOIN enterprice e ON e.id = b.enterprise_id LEFT JOIN usuarios u ON u.id = price.user_id WHERE price.user_id IS NOT NULL;
 INSERT INTO price (id, price, date_time, user_id) VALUES
   ('a', 3, '2026-01-09 23:59:59', 1), ('b', 1, '2026-01-10 00:00:00', 1), ('c', 5, '2026-01-10 18:30:00', 1),
   ('d', 2, '2026-01-10 23:59:59', 1), ('e', 4, '2026-01-11 00:00:00', 1), ('x', 9, '2026-01-10 12:00:00', NULL);
