@@ -6,18 +6,17 @@ set -uo pipefail
 #  Actualiza un despliegue existente de lab_precios vía SSH.
 #
 #  Usuario del deploy: apps
-#  Ruta del proyecto:  /home/apps/ejecucion/lab_precios
+#  Rutas, host y credenciales: solo en deploy-config.json (gitignorado) o flags.
 #  Proceso PM2:        LAB_PRECIOS
 #  Backend:            back/   (server.js, knex en back/migrations)
-#  Frontend:           /var/www/PRECIOS (checkout aparte, build en front/)
+#  Frontend:           checkout aparte, build en front/
 # ============================================================
 
 # ---------- defaults adaptados a lab_precios ----------
 DEFAULT_PM2_NAME="LAB_PRECIOS"
 DEFAULT_RUN_AS="apps"
-DEFAULT_DEPLOY_PATH="/home/apps/ejecucion/lab_precios"
-DEFAULT_FRONT_PATH="/var/www/PRECIOS"
 DEFAULT_BRANCH="dev"
+# Rutas del servidor: NO hay default. Vienen de deploy-config.json (gitignorado) o de flags.
 
 # ---------- variables configurables ----------
 SSH_HOST=""
@@ -26,8 +25,8 @@ SSH_PORT="22"
 SSH_PASS=""
 SSH_KEY=""
 GIT_BRANCH="$DEFAULT_BRANCH"
-DEPLOY_PATH="$DEFAULT_DEPLOY_PATH"
-FRONT_PATH="$DEFAULT_FRONT_PATH"
+DEPLOY_PATH=""
+FRONT_PATH=""
 PM2_NAME="$DEFAULT_PM2_NAME"
 RUN_AS="$DEFAULT_RUN_AS"
 GIT_USER=""
@@ -55,8 +54,8 @@ Flags:
   -P, --password=CLAVE   Contraseña SSH (alternativa a -k)
   -k, --key=RUTA         Ruta a archivo .pem (alternativa a -P)
   -b, --branch=RAMA      Rama de git a desplegar (default: dev)
-  -d, --deploy-path=RUTA Ruta del proyecto backend en el servidor (default: /home/apps/ejecucion/lab_precios)
-      --front-path=RUTA  Ruta del frontend (checkout aparte) en el servidor (default: /var/www/PRECIOS)
+  -d, --deploy-path=RUTA Ruta del proyecto backend en el servidor (requerida, sin default)
+      --front-path=RUTA  Ruta del frontend (checkout aparte) en el servidor (requerida, sin default)
   -n, --pm2-name=NOMBRE  Nombre del proceso PM2 (default: LAB_PRECIOS)
   -r, --run-as=USUARIO   Usuario dueño del deploy (default: apps)
       --git-user=USUARIO Usuario de GitHub (solo repos HTTPS privados)
@@ -120,6 +119,8 @@ done
 # ---------- validar inputs requeridos ----------
 [ -n "$SSH_HOST" ] || die "Falta el host (--host)"
 [ -n "$SSH_USER" ] || die "Falta el usuario SSH (--user)"
+[ -n "$DEPLOY_PATH" ] || die "Falta la ruta del backend (deployPath en deploy-config.json o --deploy-path)"
+[ -n "$FRONT_PATH" ] || die "Falta la ruta del frontend (frontPath en deploy-config.json o --front-path)"
 
 # método de autenticación: exclusivo -P o -k
 if [ -n "$SSH_PASS" ] && [ -n "$SSH_KEY" ]; then
@@ -142,10 +143,6 @@ fi
 if [ "$INTERACTIVE_BRANCH" = "yes" ]; then
   read -r -p "Rama de git a desplegar [${DEFAULT_BRANCH}]: " ANS
   GIT_BRANCH="${ANS:-$DEFAULT_BRANCH}"
-fi
-if [ "$INTERACTIVE_PATH" = "yes" ]; then
-  read -r -p "Ruta del proyecto en el servidor [${DEFAULT_DEPLOY_PATH}]: " ANS
-  DEPLOY_PATH="${ANS:-$DEFAULT_DEPLOY_PATH}"
 fi
 if [ "$INTERACTIVE_PM2" = "yes" ]; then
   read -r -p "Nombre del proceso PM2 [${DEFAULT_PM2_NAME}]: " ANS
