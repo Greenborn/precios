@@ -28,17 +28,26 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-7">
                         <label for="name_enterprise" class="form-label fw-semibold">Nombre del comercio <span class="text-danger" aria-hidden="true">*</span></label>
-                        <InputSugerencias v-model="datos_formulario.comercio" :buscar="buscar_comercios" id="name_enterprise" aria-describedby="nameEnterpriseHelp" placeholder="Supermercado ..." required />
+                        <InputSugerencias v-model="datos_formulario.comercio" :buscar="buscar_comercios" id="name_enterprise" aria-describedby="nameEnterpriseHelp" placeholder="Supermercado ..." required
+                                          :class="{ 'is-invalid': errores.comercio }" :aria-invalid="errores.comercio ? 'true' : 'false'"
+                                          @update:modelValue="delete errores.comercio" />
+                        <div v-if="errores.comercio" class="invalid-feedback d-block">{{ errores.comercio }}</div>
                         <small id="nameEnterpriseHelp" class="form-text gb-text-muted">Si el comercio no existe se creará automáticamente</small>
                     </div>
                     <div class="col-12 col-md-5">
                         <label for="fecha_carga" class="form-label fw-semibold">Fecha</label>
-                        <input type="date" class="form-control" v-model="datos_formulario.fecha" id="fecha_carga" :max="dia_desde_hoy(1)" aria-describedby="fechaHelp">
+                        <input type="date" class="form-control" v-model="datos_formulario.fecha" id="fecha_carga" :max="dia_desde_hoy(1)" aria-describedby="fechaHelp"
+                               :class="{ 'is-invalid': errores.fecha }" :aria-invalid="errores.fecha ? 'true' : 'false'"
+                               @input="delete errores.fecha">
+                        <div v-if="errores.fecha" class="invalid-feedback d-block">{{ errores.fecha }}</div>
                         <small id="fechaHelp" class="form-text gb-text-muted">Solo las fechas de hoy y ayer se muestran en el buscador</small>
                     </div>
                     <div class="col-12">
                         <label for="address_enterprise" class="form-label fw-semibold">Dirección del comercio <span class="fw-normal gb-text-muted">(optativa)</span></label>
-                        <InputSugerencias v-model="datos_formulario.direccion" :buscar="buscar_direcciones" id="address_enterprise" maxlength="200" placeholder="Calle y número" :min="0" />
+                        <InputSugerencias v-model="datos_formulario.direccion" :buscar="buscar_direcciones" id="address_enterprise" maxlength="200" placeholder="Calle y número" :min="0"
+                                          :class="{ 'is-invalid': errores.direccion }" :aria-invalid="errores.direccion ? 'true' : 'false'"
+                                          @update:modelValue="delete errores.direccion" />
+                        <div v-if="errores.direccion" class="invalid-feedback d-block">{{ errores.direccion }}</div>
                     </div>
                 </div>
             </Card>
@@ -53,6 +62,8 @@
                     </div>
                 </template>
 
+                <div v-if="errores.productos" class="invalid-feedback d-block mb-2">{{ errores.productos }}</div>
+
                 <EmptyState v-if="!datos_formulario.productos.length" size="sm" icon="bi-basket" title="Sin productos"
                             description="Agregá al menos un producto con nombre y precio." />
 
@@ -63,7 +74,7 @@
                             <label :for="'product_name' + index" class="form-label small mb-1">Producto</label>
                             <input type="text" class="form-control" :id="'product_name' + index" v-model="product.nombre" placeholder="Arroz"
                                    :class="{ 'is-invalid': errores_filas[index]?.nombre }" :aria-invalid="errores_filas[index]?.nombre ? 'true' : 'false'"
-                                   @input="delete errores_filas[index]">
+                                   @input="limpiar_error_fila(index, 'nombre')">
                             <div v-if="errores_filas[index]?.nombre" class="invalid-feedback d-block">{{ errores_filas[index].nombre }}</div>
                         </div>
                         <div class="col-6 col-sm-6 col-lg-3">
@@ -80,7 +91,7 @@
                                 <span class="input-group-text">$</span>
                                 <input type="text" inputmode="decimal" class="form-control gb-num" :id="'product_price' + index" v-model="product.precio" placeholder="1000"
                                        :class="{ 'is-invalid': errores_filas[index]?.precio }" :aria-invalid="errores_filas[index]?.precio ? 'true' : 'false'"
-                                       @input="delete errores_filas[index]">
+                                       @input="limpiar_error_fila(index, 'precio')">
                             </div>
                             <div v-if="errores_filas[index]?.precio" class="invalid-feedback d-block">{{ errores_filas[index].precio }}</div>
                         </div>
@@ -132,20 +143,50 @@ const enviando = ref(false)
 const mensajeExito = ref('')
 const cantValidos = computed(() => datos_formulario.value.productos.filter(p => p.nombre.trim() && validar_precio(p.precio).ok).length)
 
-// Errores por fila: índice -> { nombre?, precio? }. Se limpian al escribir en la fila.
+// Errores generales: { comercio?, fecha?, direccion?, productos? }
+// Errores por fila: índice -> { nombre?, precio? }. Cada uno se limpia al editar su campo.
+const errores = ref({})
 const errores_filas = ref({})
 const fila_vacia = (p) => ['nombre', 'marca', 'presentacion', 'precio'].every(c => !String(p[c] ?? '').trim())
 function validar_filas(){
-    const errores = {}
+    const por_fila = {}
     datos_formulario.value.productos.forEach((p, i) => {
         if (fila_vacia(p)) return
         const e = {}
         if (!p.nombre.trim()) e.nombre = 'El nombre del artículo es obligatorio'
         const precio = validar_precio(p.precio)
         if (!precio.ok) e.precio = precio.mensaje
-        if (e.nombre || e.precio) errores[i] = e
+        if (e.nombre || e.precio) por_fila[i] = e
     })
-    return errores
+    return por_fila
+}
+function limpiar_error_fila(i, campo){
+    delete errores_filas.value[i]?.[campo]
+    delete errores.value.productos
+}
+
+function validar_formulario(){
+    const { comercio, fecha, productos } = datos_formulario.value
+    errores.value = {}
+    errores_filas.value = validar_filas()
+    if (!comercio.trim()) errores.value.comercio = 'Debe indicar el nombre del comercio'
+    if (es_fecha_futura(fecha)) errores.value.fecha = MENSAJE_FECHA_FUTURA
+    if (productos.every(fila_vacia)){
+        errores.value.productos = 'Debe cargar al menos un producto con nombre y precio'
+        // Se marcan los campos obligatorios de la primera fila
+        if (productos.length)
+            errores_filas.value[0] = { nombre: 'El nombre del artículo es obligatorio', precio: validar_precio(productos[0].precio).mensaje }
+    }
+}
+
+// Un único mensaje con todos los errores marcados en el formulario
+function mostrar_errores(){
+    const mensajes = Object.values(errores.value)
+    for (const [i, e] of Object.entries(errores_filas.value))
+        mensajes.push(...Object.values(e).map(m => `Fila ${Number(i) + 1}: ${m}`))
+    if (!mensajes.length) return false
+    storeApp.mostrar_alerta(`Revisá los siguientes errores:<ul>${mensajes.map(m => `<li>${m}</li>`).join('')}</ul>`)
+    return true
 }
 
 const nombre_completo = computed(() => {
@@ -174,27 +215,12 @@ function agregar(){
 function quitar(index){
     datos_formulario.value.productos.splice(index, 1)
     errores_filas.value = {}
+    delete errores.value.productos
 }
 
 async function enviar(){
-    if (!datos_formulario.value.comercio.trim()){
-        storeApp.mostrar_alerta("Debe indicar el nombre del comercio")
-        return
-    }
-
-    if (es_fecha_futura(datos_formulario.value.fecha)){
-        storeApp.mostrar_alerta(MENSAJE_FECHA_FUTURA)
-        return
-    }
-
-    errores_filas.value = validar_filas()
-    const con_errores = Object.entries(errores_filas.value)
-    if (con_errores.length){
-        storeApp.mostrar_alerta(con_errores
-            .map(([i, e]) => `Fila ${Number(i) + 1}: ${[e.nombre, e.precio].filter(Boolean).join('. ')}`)
-            .join('; '))
-        return
-    }
+    validar_formulario()
+    if (mostrar_errores()) return
 
     // origen[k] = posición en el formulario de la fila k enviada
     const origen = datos_formulario.value.productos.map((_, i) => i)
@@ -203,11 +229,6 @@ async function enviar(){
         const p = datos_formulario.value.productos[i]
         return { ...p, precio: validar_precio(p.precio).precio }
     })
-    if (productos_validos.length == 0){
-        storeApp.mostrar_alerta("Debe cargar al menos un producto con nombre y precio")
-        return
-    }
-
     storeApp.loading = true
     enviando.value = true
     mensajeExito.value = ''
@@ -239,11 +260,15 @@ async function enviar(){
         storeApp.mostrar_alerta(mensaje)
     } else {
         for (const e of (Array.isArray(res?.errores) ? res.errores : [])){
-            if (!e.fila) continue
+            if (!e.fila){
+                errores.value[e.campo] = e.mensaje
+                continue
+            }
             const i = origen[e.fila - 1]
             errores_filas.value[i] = { ...errores_filas.value[i], [e.campo]: e.mensaje }
         }
-        storeApp.mostrar_alerta((typeof res?.error === 'string' && res.error) || res?.text || "Ocurrió un error al guardar los datos")
+        if (!mostrar_errores())
+            storeApp.mostrar_alerta((typeof res?.error === 'string' && res.error) || res?.text || "Ocurrió un error al guardar los datos")
     }
 }
 </script>
