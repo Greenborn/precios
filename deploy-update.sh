@@ -6,7 +6,7 @@ set -uo pipefail
 #  Actualiza un despliegue existente de lab_precios vía SSH.
 #
 #  Usuario del deploy: apps
-#  Ruta del proyecto:  ~/ejecucion/lab_precios
+#  Ruta del proyecto:  /home/apps/ejecucion/lab_precios
 #  Proceso PM2:        LAB_PRECIOS
 #  Backend:            back/   (server.js, knex en back/migrations)
 #  Frontend:           /var/www/PRECIOS (checkout aparte, build en front/)
@@ -15,7 +15,7 @@ set -uo pipefail
 # ---------- defaults adaptados a lab_precios ----------
 DEFAULT_PM2_NAME="LAB_PRECIOS"
 DEFAULT_RUN_AS="apps"
-DEFAULT_DEPLOY_PATH="~/ejecucion/lab_precios"
+DEFAULT_DEPLOY_PATH="/home/apps/ejecucion/lab_precios"
 DEFAULT_FRONT_PATH="/var/www/PRECIOS"
 DEFAULT_BRANCH="dev"
 
@@ -55,7 +55,7 @@ Flags:
   -P, --password=CLAVE   Contraseña SSH (alternativa a -k)
   -k, --key=RUTA         Ruta a archivo .pem (alternativa a -P)
   -b, --branch=RAMA      Rama de git a desplegar (default: dev)
-  -d, --deploy-path=RUTA Ruta del proyecto backend en el servidor (default: ~/ejecucion/lab_precios)
+  -d, --deploy-path=RUTA Ruta del proyecto backend en el servidor (default: /home/apps/ejecucion/lab_precios)
       --front-path=RUTA  Ruta del frontend (checkout aparte) en el servidor (default: /var/www/PRECIOS)
   -n, --pm2-name=NOMBRE  Nombre del proceso PM2 (default: LAB_PRECIOS)
   -r, --run-as=USUARIO   Usuario dueño del deploy (default: apps)
