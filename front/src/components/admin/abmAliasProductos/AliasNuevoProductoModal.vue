@@ -31,6 +31,7 @@
   import { ref } from 'vue'
   import { crear_alias_grupo } from '@/api/admin/aliasProductos'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const props = defineProps(['parametros'])
   const storeApp = AppStore()
@@ -46,7 +47,7 @@
   async function guardar() {
     const alias = nombre.value.trim()
     if (!alias) {
-      storeApp.mostrar_alerta('El nombre del alias es obligatorio')
+      storeApp.mostrar_alerta('El nombre del alias es obligatorio', 'warning')
       return
     }
     guardando.value = true
@@ -54,12 +55,12 @@
       const res = await crear_alias_grupo({ alias, product_ids: productos.map(p => p.id) })
       storeApp.mostrar_alerta(res.existente
         ? `El alias ya existía: se agregaron ${res.agregadas} producto(s)`
-        : 'Alias creado correctamente')
+        : 'Alias creado correctamente', 'success')
       if (props.parametros.guardado) props.parametros.guardado(res.alias)
       cerrar()
     } catch (e) {
       console.error(e)
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al crear el alias')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al crear el alias'), 'error')
     } finally {
       guardando.value = false
     }

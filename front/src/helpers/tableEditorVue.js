@@ -2,6 +2,7 @@
 import DialogConfirm from '@/components/genericos/DialogConfirm'
 import FormularioGenerico from '@/components/genericos/FormularioGenerico'
 import { AppStore } from '@/stores/app'
+import { escapar_html } from '@/utils/html'
 import { getCamposJson, mapFilaJSONtabla, getCamposJSONyFieldDef } from './mapCampoJSON'
 import { getProcessFieldDef, getFieldDefFFormated } from './procesarFieldDef'
 import { row_formatter } from './formatter'
@@ -77,7 +78,7 @@ export function buildCrud({ api, campos, campos_extras, singular, gender, storeA
     if (!api.edit) return
     const row = getSelected()
     if (!row) {
-      storeApp.mostrar_alerta('Es necesario seleccionar ' + textos.article + ' ' + singular)
+      storeApp.mostrar_alerta('Es necesario seleccionar ' + textos.article + ' ' + singular, 'warning')
       return
     }
     storeApp.mostrar_modal(FormularioGenerico, 'Editar ' + singular, {
@@ -95,21 +96,21 @@ export function buildCrud({ api, campos, campos_extras, singular, gender, storeA
     if (res_borrar) {
       storeApp.loading = false
       if (res_borrar.stat) {
-        storeApp.mostrar_alerta(singular + ' ' + textos.deleted + ' correctamente')
+        storeApp.mostrar_alerta(singular + ' ' + textos.deleted + ' correctamente', 'success')
         refrescar()
       } else {
-        storeApp.mostrar_alerta(res_borrar.text)
+        storeApp.mostrar_alerta(escapar_html(res_borrar.text), 'error')
       }
     } else {
       storeApp.loading = false
-      storeApp.mostrar_alerta('Error al realizar petición')
+      storeApp.mostrar_alerta('Error al realizar petición', 'error')
     }
   }
 
   async function borrar() {
     const row = getSelected()
     if (!row) {
-      storeApp.mostrar_alerta('Es necesario seleccionar ' + textos.article + ' ' + singular)
+      storeApp.mostrar_alerta('Es necesario seleccionar ' + textos.article + ' ' + singular, 'warning')
       return
     }
     storeApp.mostrar_modal(DialogConfirm, 'Confirmar', {

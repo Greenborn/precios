@@ -31,6 +31,7 @@
   import { ref } from 'vue'
   import { unir_alias } from '@/api/admin/aliasProductos'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const props = defineProps(['parametros'])
   const storeApp = AppStore()
@@ -46,18 +47,18 @@
   async function guardar() {
     const nombre = nuevo.value.trim()
     if (!nombre) {
-      storeApp.mostrar_alerta('El nombre del nuevo alias es obligatorio')
+      storeApp.mostrar_alerta('El nombre del nuevo alias es obligatorio', 'warning')
       return
     }
     guardando.value = true
     try {
       const res = await unir_alias(aliases, nombre)
-      storeApp.mostrar_alerta(`Alias unidos: ${res.productos} producto(s) en “${res.alias}”`)
+      storeApp.mostrar_alerta(escapar_html(`Alias unidos: ${res.productos} producto(s) en “${res.alias}”`), 'success')
       if (props.parametros.guardado) props.parametros.guardado(res.alias)
       cerrar()
     } catch (e) {
       console.error(e)
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al unir los alias')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al unir los alias'), 'error')
     } finally {
       guardando.value = false
     }

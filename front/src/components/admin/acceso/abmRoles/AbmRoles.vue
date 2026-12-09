@@ -25,6 +25,7 @@
   import { buildVteList, buildCrud, toVteElementName } from '@/helpers/tableEditorVue'
   import { getAllRoles, crearRol, borrarRol, editarRol, vincularPermiso, getAllPermisos } from '@/api/admin/gestionRBAC'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   import  FormularioGenerico  from '@/components/genericos/FormularioGenerico'
 
@@ -70,7 +71,7 @@
 
   async function vincular_permiso(){
     if ( !seleccionado.value ){
-      storeApp.mostrar_alerta( "Es necesario seleccionar un rol" )
+      storeApp.mostrar_alerta("Es necesario seleccionar un rol", 'warning')
       return
     }
 
@@ -99,7 +100,7 @@
   }
 
   function permiso_vinculado( res_peticion ){
-    storeApp.mostrar_alerta( res_peticion.text )
+    storeApp.mostrar_alerta(escapar_html(res_peticion.text), 'success')
   }
 
   onMounted(async ()=>{

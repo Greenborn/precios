@@ -155,7 +155,7 @@ onMounted(async ()=>{
         storeApp.loading = false
         if (!res.stat){
             cargando.value = false
-            storeApp.mostrar_alerta( "Ocurrió un error al cargar las estadísticas de precios por negocio" )
+            storeApp.mostrar_alerta("Ocurrió un error al cargar las estadísticas de precios por negocio", 'error')
             return false
         }
         precios_por_negocio.value = res?.items
@@ -168,7 +168,7 @@ onMounted(async ()=>{
         storeApp.loading = false
         if (!res2.stat){
             cargando.value = false
-            storeApp.mostrar_alerta( "Ocurrió un error al cargar las estadísticas de más buscados" )
+            storeApp.mostrar_alerta("Ocurrió un error al cargar las estadísticas de más buscados", 'error')
             return false
         }
         mas_buscados.value = res2?.items
@@ -182,7 +182,7 @@ onMounted(async ()=>{
         storeApp.loading = false
         if (!res3.stat){
             cargando.value = false
-            storeApp.mostrar_alerta( "Ocurrió un error al cargar las estadísticas de los que más aumentaron" )
+            storeApp.mostrar_alerta("Ocurrió un error al cargar las estadísticas de los que más aumentaron", 'error')
             return false
         }
         mayor_aumento_diario.value = res3?.items

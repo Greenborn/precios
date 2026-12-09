@@ -70,6 +70,7 @@
   import { ref, onMounted } from 'vue'
   import { get_all, add_one, put_one, delete_one } from '@/api/admin/aliasCategorias'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const props = defineProps(['parametros'])
 
@@ -104,20 +105,20 @@
   async function crear() {
     const alias = nuevo_alias.value.trim()
     if (!alias) {
-      storeApp.mostrar_alerta('El alias es obligatorio')
+      storeApp.mostrar_alerta('El alias es obligatorio', 'warning')
       return
     }
     guardando.value = true
     try {
       await add_one({ category_id: categoria.id, alias })
       guardando.value = false
-      storeApp.mostrar_alerta('Alias creado correctamente')
+      storeApp.mostrar_alerta('Alias creado correctamente', 'success')
       nuevo_alias.value = ''
       await cargar()
     } catch (e) {
       console.error(e)
       guardando.value = false
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al crear el alias')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al crear el alias'), 'error')
     }
   }
 
@@ -135,20 +136,20 @@
   async function guardar_edicion(a) {
     const alias = alias_edit.value.trim()
     if (!alias) {
-      storeApp.mostrar_alerta('El alias es obligatorio')
+      storeApp.mostrar_alerta('El alias es obligatorio', 'warning')
       return
     }
     guardando.value = true
     try {
       await put_one(a.id, { category_id: categoria.id, alias })
       guardando.value = false
-      storeApp.mostrar_alerta('Alias actualizado correctamente')
+      storeApp.mostrar_alerta('Alias actualizado correctamente', 'success')
       cancelar_edicion()
       await cargar()
     } catch (e) {
       console.error(e)
       guardando.value = false
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al actualizar el alias')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al actualizar el alias'), 'error')
     }
   }
 
@@ -157,13 +158,13 @@
     try {
       await delete_one(a.id)
       guardando.value = false
-      storeApp.mostrar_alerta('Alias eliminado correctamente')
+      storeApp.mostrar_alerta('Alias eliminado correctamente', 'success')
       confirmando_id.value = null
       await cargar()
     } catch (e) {
       console.error(e)
       guardando.value = false
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al eliminar el alias')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al eliminar el alias'), 'error')
     }
   }
 

@@ -27,6 +27,7 @@
 <script setup>
 import { ref } from 'vue'
 import { AppStore } from '../../stores/app'
+import { escapar_html } from '@/utils/html'
 import CurrencyInput  from '../../components/genericos/CurrencyInput'
 import { formatMoney } from '../../helpers/formatter'
 import { validar_precio } from '../../utils/precio'
@@ -54,7 +55,7 @@ function cancelar(){ storeApp.ocultar_modal( props.parametros._modal_cod ) }
 async function guardar(){
     const validacion = validar_precio(precio.value)
     if (!validacion.ok){
-        storeApp.mostrar_alerta(validacion.mensaje)
+        storeApp.mostrar_alerta(validacion.mensaje, 'warning')
         return
     }
 
@@ -65,10 +66,10 @@ async function guardar(){
     if (res.stat){
         storeApp.loading = false
         props.parametros._callback_ok()
-        storeApp.mostrar_alerta('Precio cargado, se mostrará en próxima búsqueda, diferenciado')
+        storeApp.mostrar_alerta('Precio cargado, se mostrará en próxima búsqueda, diferenciado', 'success')
     } else {
         storeApp.loading = false
-        storeApp.mostrar_alerta(res?.error || res?.text || 'No se pudo cargar el precio')
+        storeApp.mostrar_alerta(escapar_html(res?.error || res?.text || 'No se pudo cargar el precio'), 'error')
     }
     
 }

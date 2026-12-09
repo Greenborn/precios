@@ -31,10 +31,16 @@ export const AppStore = defineStore('app',() =>  {
    */
   const ocultar_modal = (cod = null) => modal.ocultar_modal(cod)
 
-  const mostrar_alerta = (texto) => modal.mostrar_alerta(texto)
+  /**
+   * Alerta. texto se renderiza como HTML (escapar datos externos con escapar_html),
+   * salvo con opciones.texto_plano.
+   * opciones: 'info' | 'success' | 'warning' | 'error' o { tipo?, titulo? }
+   */
+  const mostrar_alerta = (texto, opciones) => modal.mostrar_alerta(texto, opciones)
 
   /**
-   * Confirmación Sí/No. params: { title, text, confirmar_accion, no_confirma_accion?, severity_confirmar? }
+   * Confirmación Sí/No. params: { title, text, confirmar_accion, no_confirma_accion?, severity_confirmar?, texto_plano? }
+   * text se renderiza como HTML salvo con texto_plano: true.
    */
   const mostrar_confirm = (params) => modal.mostrar_confirm(params)
 

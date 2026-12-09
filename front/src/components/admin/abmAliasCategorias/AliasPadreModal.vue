@@ -52,6 +52,7 @@
   import { ref, computed } from 'vue'
   import { set_padre_alias } from '@/api/admin/aliasCategorias'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const props = defineProps(['parametros'])
   const storeApp = AppStore()
@@ -84,7 +85,7 @@
       cerrar()
     } catch (e) {
       console.error(e)
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al guardar el alias padre')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al guardar el alias padre'), 'error')
     } finally {
       guardando.value = false
     }

@@ -13,6 +13,7 @@
   import { guardarConfigCompleto } from '@/api/admin/userAdmin'
   import { getUserInfo } from '@/utils/auth'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const storeApp = AppStore()
 
@@ -45,7 +46,7 @@
   })
 
   async function configuracion_guardada( resp ){
-    storeApp.mostrar_alerta( resp.text )
+    storeApp.mostrar_alerta(escapar_html(resp.text), 'success')
     let user_info = await getUserInfo('admin')
     if (user_info){
       storeApp.userInfo = user_info.data

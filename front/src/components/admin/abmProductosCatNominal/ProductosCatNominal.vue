@@ -130,6 +130,7 @@
     relacionar,
   } from '@/api/admin/productosCatNominal'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
   import { resaltarTerminos } from '@/helpers/resaltarTerminos'
 
   const storeApp = AppStore()
@@ -248,16 +249,17 @@
     storeApp.mostrar_confirm({
       title: 'Relacionar alias',
       text: `Todos los productos del alias “${alias_producto}” tendrán el alias de categoría “${alias_categoria}”. Si ya tenían otro, se reemplaza. ¿Continuar?`,
+      texto_plano: true,
       severity_confirmar: 'warning',
       confirmar_accion: async () => {
         relacionando.value = true
         try {
           const res = await relacionar(alias_producto, alias_categoria)
-          storeApp.mostrar_alerta(`Relación guardada: ${res.actualizados} producto(s) actualizados`)
+          storeApp.mostrar_alerta(`Relación guardada: ${res.actualizados} producto(s) actualizados`, 'success')
           await Promise.all([cargar_alias_productos(), cargar_relacionados()])
         } catch (e) {
           console.error(e)
-          storeApp.mostrar_alerta(e.response?.data?.message || 'Error al relacionar los alias')
+          storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al relacionar los alias'), 'error')
         }
         relacionando.value = false
       },

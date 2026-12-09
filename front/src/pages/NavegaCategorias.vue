@@ -135,7 +135,7 @@ onMounted(async ()=>{
     if (res){
         storeApp.loading = false
         if (!res.stat){
-            storeApp.mostrar_alerta( "Ocurrió un error al cargar el listado de categorías" )
+            storeApp.mostrar_alerta("Ocurrió un error al cargar el listado de categorías", 'error')
             return false
         }
         listados.value[tipo_categoria.value] = res?.items
@@ -167,7 +167,7 @@ async function categoria_click( cat ){
         if (res){
             storeApp.loading = false
             if (!res.stat){
-                storeApp.mostrar_alerta( "Ocurrió un error al cargar el listado de comercios" )
+                storeApp.mostrar_alerta("Ocurrió un error al cargar el listado de comercios", 'error')
                 return false
             }
             let enterprise_lst = res?.items
@@ -190,7 +190,7 @@ async function categoria_click( cat ){
         if (res){
             storeApp.loading = false
             if (!res.stat){
-                storeApp.mostrar_alerta( "Ocurrió un error al cargar el listado de comercios" )
+                storeApp.mostrar_alerta("Ocurrió un error al cargar el listado de comercios", 'error')
                 return false
             }
             let enter_cat_lst = res?.items
@@ -212,7 +212,7 @@ async function categoria_click( cat ){
         if (res){
             storeApp.loading = false
             if (!res.stat){
-                storeApp.mostrar_alerta( "Ocurrió un error al cargar el listado de comercios" )
+                storeApp.mostrar_alerta("Ocurrió un error al cargar el listado de comercios", 'error')
                 return false
             }
             let products_lst = []

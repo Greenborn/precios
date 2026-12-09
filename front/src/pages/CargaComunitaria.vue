@@ -122,6 +122,7 @@ import { validar_precio } from '../utils/precio'
 import { dia_desde_hoy, es_fecha_futura, MENSAJE_FECHA_FUTURA } from '../utils/fecha'
 
 import { AppStore } from "../stores/app"
+import { escapar_html } from '@/utils/html'
 const storeApp = AppStore()
 const router = useRouter()
 
@@ -185,7 +186,7 @@ function mostrar_errores(){
     for (const [i, e] of Object.entries(errores_filas.value))
         mensajes.push(...Object.values(e).map(m => `Fila ${Number(i) + 1}: ${m}`))
     if (!mensajes.length) return false
-    storeApp.mostrar_alerta(`Revisá los siguientes errores:<ul>${mensajes.map(m => `<li>${m}</li>`).join('')}</ul>`)
+    storeApp.mostrar_alerta(`Revisá los siguientes errores:<ul>${mensajes.map(m => `<li>${escapar_html(m)}</li>`).join('')}</ul>`, 'error')
     return true
 }
 
@@ -257,7 +258,7 @@ async function enviar(){
             ]
         }
         mensajeExito.value = mensaje
-        storeApp.mostrar_alerta(mensaje)
+        storeApp.mostrar_alerta(mensaje, { tipo: res.items?.con_error > 0 ? 'warning' : 'success', titulo: 'Carga exitosa' })
     } else {
         for (const e of (Array.isArray(res?.errores) ? res.errores : [])){
             if (!e.fila){
@@ -268,7 +269,7 @@ async function enviar(){
             errores_filas.value[i] = { ...errores_filas.value[i], [e.campo]: e.mensaje }
         }
         if (!mostrar_errores())
-            storeApp.mostrar_alerta((typeof res?.error === 'string' && res.error) || res?.text || "Ocurrió un error al guardar los datos")
+            storeApp.mostrar_alerta(escapar_html((typeof res?.error === 'string' && res.error) || res?.text || "Ocurrió un error al guardar los datos"), 'error')
     }
 }
 </script>

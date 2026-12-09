@@ -74,7 +74,7 @@
       storeApp.loading = false
     } else {
       storeApp.loading = false
-      storeApp.mostrar_alerta( 'No se pudo cargar listado de roles, por favor reintente.' )
+      storeApp.mostrar_alerta('No se pudo cargar listado de roles, por favor reintente.', 'error')
     }
   })
 </script>

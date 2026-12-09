@@ -121,6 +121,7 @@ import { eliminar_datos_cuenta } from '@/api/negocio'
 import { logout } from '@/utils/auth'
 import { validar_password } from '@/utils/password'
 import { AppStore } from '@/stores/app'
+import { escapar_html } from '@/utils/html'
 
 const storeApp = AppStore()
 
@@ -140,7 +141,7 @@ function eliminar_cuenta() {
         await eliminar_datos_cuenta()
       } catch (err) {
         eliminando.value = false
-        storeApp.mostrar_alerta(err?.response?.data?.error || 'No se pudieron eliminar los datos de la cuenta')
+        storeApp.mostrar_alerta(escapar_html(err?.response?.data?.error || 'No se pudieron eliminar los datos de la cuenta'), 'error')
         return
       }
       eliminando.value = false
@@ -271,7 +272,7 @@ async function guardar_pass() {
       return
     }
     cerrar_modal_pass()
-    storeApp.mostrar_alerta('Contraseña actualizada')
+    storeApp.mostrar_alerta('Contraseña actualizada', 'success')
   } catch {
     pass_error.value = 'No se pudo cambiar la contraseña'
   } finally {
@@ -287,13 +288,13 @@ async function cambiar_negocio(valor) {
   try {
     const resp = await guardarConfig({ es_negocio: valor })
     if (resp?.stat === false) {
-      storeApp.mostrar_alerta(resp.text || 'No se pudo guardar la configuración')
+      storeApp.mostrar_alerta(escapar_html(resp.text || 'No se pudo guardar la configuración'), 'error')
     } else {
-      storeApp.mostrar_alerta(valor ? 'Tu cuenta quedó configurada como negocio' : 'Tu cuenta ya no está configurada como negocio')
+      storeApp.mostrar_alerta(valor ? 'Tu cuenta quedó configurada como negocio' : 'Tu cuenta ya no está configurada como negocio', 'success')
       storeApp.userInfo = { ...storeApp.userInfo, es_negocio: valor }
     }
   } catch {
-    storeApp.mostrar_alerta('No se pudo guardar la configuración')
+    storeApp.mostrar_alerta('No se pudo guardar la configuración', 'error')
   } finally {
     es_negocio.value = Boolean(storeApp.userInfo?.es_negocio)
     guardando_negocio.value = false

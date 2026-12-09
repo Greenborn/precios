@@ -194,6 +194,7 @@
     renombrar_alias,
   } from '@/api/admin/aliasCategorias'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const storeApp = AppStore()
 
@@ -303,18 +304,19 @@
     storeApp.mostrar_confirm({
       title: 'Eliminar alias',
       text: `Se quitará el alias “${alias}” de todas sus categorías. ¿Continuar?`,
+      texto_plano: true,
       severity_confirmar: 'danger',
       confirmar_accion: async () => {
         try {
           await eliminar_alias(alias)
-          storeApp.mostrar_alerta('Alias eliminado correctamente')
+          storeApp.mostrar_alerta('Alias eliminado correctamente', 'success')
           deseleccionar_alias()
           await cargar_alias()
           await cargar_categorias()
           await recargar_arbol()
         } catch (e) {
           console.error(e)
-          storeApp.mostrar_alerta(e.response?.data?.message || 'Error al eliminar el alias')
+          storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al eliminar el alias'), 'error')
         }
       },
     })
@@ -447,7 +449,7 @@
   async function asignar_padre(alias, padre) {
     if (!alias) return
     if (padre !== null && (padre === alias || descendientes_de(alias).has(padre))) {
-      storeApp.mostrar_alerta('Esa asignación crearía un ciclo: el padre no puede ser un descendiente del alias')
+      storeApp.mostrar_alerta('Esa asignación crearía un ciclo: el padre no puede ser un descendiente del alias', 'warning')
       return
     }
     const actual = arbol_datos.value.find(n => n.alias === alias)
@@ -457,7 +459,7 @@
       await recargar_arbol()
     } catch (e) {
       console.error(e)
-      storeApp.mostrar_alerta(e.response?.data?.message || 'Error al mover el alias')
+      storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al mover el alias'), 'error')
     }
   }
 
@@ -478,7 +480,7 @@
 
   function abrir_modal_alias() {
     if (seleccionadas.value.length === 0) {
-      storeApp.mostrar_alerta('Seleccioná al menos una categoría')
+      storeApp.mostrar_alerta('Seleccioná al menos una categoría', 'warning')
       return
     }
     const { code } = storeApp.mostrar_modal(AliasNuevoModal, 'Nuevo alias', {

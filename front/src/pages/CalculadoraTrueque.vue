@@ -93,12 +93,12 @@ function selecciona( indice, item ){
 
 async function buscar( indice ){
     if (terminos.value[indice] === '') {
-        storeApp.mostrar_alerta( "Por favor, ingrese el nombre del producto." )
+        storeApp.mostrar_alerta("Por favor, ingrese el nombre del producto.", 'warning')
         return false
     }
 
     if (terminos.value[indice].length < 3) {
-        storeApp.mostrar_alerta( "El nombre del producto debe tener al menos 3 caracteres." )
+        storeApp.mostrar_alerta("El nombre del producto debe tener al menos 3 caracteres.", 'warning')
         return false
     }
 
@@ -108,7 +108,7 @@ async function buscar( indice ){
     if (res) {
         storeApp.loading = false
         if (res?.error){
-            storeApp.mostrar_alerta( "Ocurrio un error, re-intente más tarde." )
+            storeApp.mostrar_alerta("Ocurrio un error, re-intente más tarde.", 'error')
             return false
         }
 

@@ -241,7 +241,7 @@
             storeApp.loading = false
             if (!res_comercios.stat){
                 cargando.value = false
-                storeApp.mostrar_alerta( "No se pudieron obtener los comercios" )
+                storeApp.mostrar_alerta("No se pudieron obtener los comercios", 'error')
                 return false
             }
             // Un comercio con varias sucursales/duplicados se muestra una sola vez (clave = nombre)
@@ -258,7 +258,7 @@
             storeApp.loading = false
             if (!res.stat){
                 cargando.value = false
-                storeApp.mostrar_alerta( "No se pudieron obtener las promociones del día" )
+                storeApp.mostrar_alerta("No se pudieron obtener las promociones del día", 'error')
                 return false
             }
             listado_promo_obtenido.value = res?.items

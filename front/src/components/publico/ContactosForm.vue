@@ -58,6 +58,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { AppStore } from '../../stores/app'
+import { escapar_html } from '@/utils/html'
 import { obtener_mis_contactos, guardar_mis_contactos } from '../../api/negocio'
 import { TIPOS_CONTACTO, definicionContacto, urlSegura } from '../../data/contactos'
 import FormularioContactoModal from './FormularioContactoModal.vue'
@@ -96,7 +97,7 @@ async function cargar() {
     const body = await obtener_mis_contactos()
     contactos.value = (body.contactos || []).map(aEntrada)
   } catch {
-    storeApp.mostrar_alerta('No se pudieron cargar los datos de contacto')
+    storeApp.mostrar_alerta('No se pudieron cargar los datos de contacto', 'error')
   } finally {
     cargando.value = false
   }
@@ -116,7 +117,7 @@ async function guardar() {
     return true
   } catch (err) {
     estado.value = ''
-    storeApp.mostrar_alerta(err.response?.data?.error || 'No se pudieron guardar los datos de contacto')
+    storeApp.mostrar_alerta(escapar_html(err.response?.data?.error || 'No se pudieron guardar los datos de contacto'), 'error')
     await cargar()
     return false
   }
@@ -132,6 +133,7 @@ async function confirmarEliminar(c) {
   storeApp.mostrar_confirm({
     title: 'Eliminar dato de contacto',
     text: `Se quitará ${definicion(c.tipo).label}: ${c.valor}. ¿Continuar?`,
+    texto_plano: true,
     severity_confirmar: 'danger',
     confirmar_accion: async () => {
       contactos.value = contactos.value.filter((x) => x.key !== c.key)

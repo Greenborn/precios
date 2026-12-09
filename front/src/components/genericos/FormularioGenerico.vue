@@ -116,6 +116,7 @@
 <script setup>
   import { ref, onMounted } from 'vue';
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
   import { fechaStringToDate, fechaDateToString } from '@/helpers/formatter'
   import ProductSelector from '@/components/genericos/ProductSelector.vue'
 
@@ -142,7 +143,7 @@
     //validacion
     let resultado_validacion = modelo_es_valido()
     if (!resultado_validacion.status){
-      storeApp.mostrar_alerta( resultado_validacion.error )
+      storeApp.mostrar_alerta(resultado_validacion.error, 'warning')
       return
     }
     
@@ -152,11 +153,11 @@
     if (res_peticion){
       storeApp.loading = false
       if (!res_peticion.stat) {
-        storeApp.mostrar_alerta( res_peticion.text )
+        storeApp.mostrar_alerta(escapar_html(res_peticion.text), 'error')
         return 
       }
 
-      storeApp.modal_generico.activo = false
+      cerrar_modal()
       props.parametros.guardado( res_peticion )
     } else {
       storeApp.loading = false
@@ -215,8 +216,15 @@
     return salida
   }
 
+  // Cierra solo el modal propio. Embebido en una página (ConfigCuenta) no hay _modal_cod,
+  // y ocultar_modal() sin código cerraría todos los modales.
+  function cerrar_modal(){
+    const cod = props.parametros._modal_cod
+    if (cod) storeApp.ocultar_modal(cod)
+  }
+
   function cancelar(){
-    storeApp.modal_generico.activo = false
+    cerrar_modal()
   }
 
   function traducir_campos_d_input(){

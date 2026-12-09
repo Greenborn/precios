@@ -33,6 +33,7 @@
 <script setup>
   import { ref } from 'vue'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const props = defineProps(['parametros'])
   const storeApp = AppStore()
@@ -47,7 +48,7 @@
   }
 
   function terminar(res) {
-    storeApp.mostrar_alerta(res.unido ? 'Alias unido correctamente' : 'Alias renombrado correctamente')
+    storeApp.mostrar_alerta(res.unido ? 'Alias unido correctamente' : 'Alias renombrado correctamente', 'success')
     if (props.parametros.guardado) props.parametros.guardado(res.alias)
     cerrar()
   }
@@ -55,7 +56,7 @@
   async function enviar(unir) {
     const nombre = nuevo.value.trim()
     if (!nombre) {
-      storeApp.mostrar_alerta('El nombre del alias es obligatorio')
+      storeApp.mostrar_alerta('El nombre del alias es obligatorio', 'warning')
       return
     }
     guardando.value = true
@@ -68,7 +69,7 @@
         existente.value = data.existente
       } else {
         console.error(e)
-        storeApp.mostrar_alerta(data?.message || 'Error al renombrar el alias')
+        storeApp.mostrar_alerta(escapar_html(data?.message || 'Error al renombrar el alias'), 'error')
       }
     } finally {
       guardando.value = false

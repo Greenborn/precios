@@ -156,6 +156,7 @@
     actualizar_nombres_internos,
   } from '@/api/admin/aliasProductos'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
   import { resaltarTerminos } from '@/helpers/resaltarTerminos'
 
   const storeApp = AppStore()
@@ -286,10 +287,10 @@
       confirmar_accion: async () => {
         try {
           const res = await actualizar_nombres_internos()
-          storeApp.mostrar_alerta(`Nombres internos actualizados: ${res.actualizados} producto(s)`)
+          storeApp.mostrar_alerta(`Nombres internos actualizados: ${res.actualizados} producto(s)`, 'success')
         } catch (e) {
           console.error(e)
-          storeApp.mostrar_alerta(e.response?.data?.message || 'Error al actualizar los nombres internos')
+          storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al actualizar los nombres internos'), 'error')
         }
       },
     })
@@ -298,7 +299,7 @@
   function abrir_unir() {
     const seleccion = [...aliases_marcados.value]
     if (seleccion.length < 2) {
-      storeApp.mostrar_alerta('Seleccioná al menos dos alias para unir')
+      storeApp.mostrar_alerta('Seleccioná al menos dos alias para unir', 'warning')
       return
     }
     const { code } = storeApp.mostrar_modal(AliasUnirModal, `Unir ${seleccion.length} alias`, {
@@ -346,17 +347,18 @@
     storeApp.mostrar_confirm({
       title: 'Eliminar alias',
       text: `Se quitará el alias “${alias}” de todos sus productos. ¿Continuar?`,
+      texto_plano: true,
       severity_confirmar: 'danger',
       confirmar_accion: async () => {
         try {
           await eliminar_alias(alias)
-          storeApp.mostrar_alerta('Alias eliminado correctamente')
+          storeApp.mostrar_alerta('Alias eliminado correctamente', 'success')
           deseleccionar_alias()
           await cargar_alias()
           await cargar_productos()
         } catch (e) {
           console.error(e)
-          storeApp.mostrar_alerta(e.response?.data?.message || 'Error al eliminar el alias')
+          storeApp.mostrar_alerta(escapar_html(e.response?.data?.message || 'Error al eliminar el alias'), 'error')
         }
       },
     })
@@ -379,7 +381,7 @@
 
   function abrir_modal_alias() {
     if (seleccionados.value.length === 0) {
-      storeApp.mostrar_alerta('Seleccioná al menos un producto')
+      storeApp.mostrar_alerta('Seleccioná al menos un producto', 'warning')
       return
     }
     const { code } = storeApp.mostrar_modal(AliasNuevoProductoModal, 'Nuevo alias', {

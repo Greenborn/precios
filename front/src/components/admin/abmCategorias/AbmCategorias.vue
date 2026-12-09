@@ -77,7 +77,7 @@
 
   function productos() {
     if (!seleccionado.value) {
-      storeApp.mostrar_alerta('Es necesario seleccionar una categoría')
+      storeApp.mostrar_alerta('Es necesario seleccionar una categoría', 'warning')
       return
     }
     storeApp.mostrar_modal(ProductosCategoria, 'Productos de: ' + seleccionado.value.name, {
@@ -88,7 +88,7 @@
 
   function alias() {
     if (!seleccionado.value) {
-      storeApp.mostrar_alerta('Es necesario seleccionar una categoría')
+      storeApp.mostrar_alerta('Es necesario seleccionar una categoría', 'warning')
       return
     }
     storeApp.mostrar_modal(AliasCategoria, 'Alias de: ' + seleccionado.value.name, {

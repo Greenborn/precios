@@ -39,6 +39,7 @@
   import { ref, onMounted } from 'vue'
   import { productos_categoria, productos_disponibles, add_producto, remove_producto } from '@/api/admin/categorias'
   import { AppStore } from '@/stores/app'
+  import { escapar_html } from '@/utils/html'
 
   const props = defineProps(['parametros'])
 
@@ -78,17 +79,17 @@
       })
       storeApp.loading = false
       if (res?.stat) {
-        storeApp.mostrar_alerta('Producto agregado a la categoría')
+        storeApp.mostrar_alerta('Producto agregado a la categoría', 'success')
         if (props.parametros.guardado) props.parametros.guardado()
         filtro.value = ''
         await cargar()
       } else {
-        storeApp.mostrar_alerta(res?.text || 'Error al agregar el producto')
+        storeApp.mostrar_alerta(escapar_html(res?.text || 'Error al agregar el producto'), 'error')
       }
     } catch (e) {
       console.error(e)
       storeApp.loading = false
-      storeApp.mostrar_alerta('Error al realizar petición')
+      storeApp.mostrar_alerta('Error al realizar petición', 'error')
     }
   }
 
@@ -101,16 +102,16 @@
       })
       storeApp.loading = false
       if (res?.stat) {
-        storeApp.mostrar_alerta('Producto quitado de la categoría')
+        storeApp.mostrar_alerta('Producto quitado de la categoría', 'success')
         if (props.parametros.guardado) props.parametros.guardado()
         productos.value.splice(i, 1)
       } else {
-        storeApp.mostrar_alerta(res?.text || 'Error al quitar el producto')
+        storeApp.mostrar_alerta(escapar_html(res?.text || 'Error al quitar el producto'), 'error')
       }
     } catch (e) {
       console.error(e)
       storeApp.loading = false
-      storeApp.mostrar_alerta('Error al realizar petición')
+      storeApp.mostrar_alerta('Error al realizar petición', 'error')
     }
   }
 

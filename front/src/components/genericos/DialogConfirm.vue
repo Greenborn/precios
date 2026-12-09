@@ -27,11 +27,11 @@
   ])
 
   function cerrar_dialog_confirmar(){
-    storeApp.modal_generico.activo = false
+    storeApp.ocultar_modal(props.parametros._modal_cod)
   }
 
   function confirmar_accion(){
-    storeApp.modal_generico.activo = false
+    storeApp.ocultar_modal(props.parametros._modal_cod)
     props.parametros.accion_a_confirmar()
   }
 

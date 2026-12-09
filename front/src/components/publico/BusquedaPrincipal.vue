@@ -88,6 +88,7 @@ import { busqueda, busqueda_promociones, get_estadistica } from '../../api/publi
 
 import { formatMoney, fechaDateToString } from '../../helpers/formatter'
 import { AppStore } from "../../stores/app"
+import { escapar_html } from '@/utils/html'
 
 import GraficoEvolucionPrecio from './GraficoEvolucionPrecio.vue'
 import FormularioAddPrecio from './FormularioAddPrecio.vue'
@@ -195,12 +196,12 @@ async function buscar ( termino = undefined ) {
 
     const t = (termino_busqueda.value || '').trim()
     if (t === '') {
-        storeApp.mostrar_alerta( "Por favor, ingrese el nombre del producto." )
+        storeApp.mostrar_alerta("Por favor, ingrese el nombre del producto.", 'warning')
         return false
     }
 
     if (t.length < MIN_CARACTERES) {
-        storeApp.mostrar_alerta( `El nombre del producto debe tener al menos ${MIN_CARACTERES} caracteres.` )
+        storeApp.mostrar_alerta(`El nombre del producto debe tener al menos ${MIN_CARACTERES} caracteres.`, 'warning')
         return false
     }
 
@@ -240,7 +241,7 @@ async function cargarPagina( num ) {
     if (id != busqueda_id) return false   // respuesta de una búsqueda anterior
 
     if (!res || res?.error) {
-        if (num == 1) storeApp.mostrar_alerta( res?.message || "Ocurrio un error, re-intente más tarde." )
+        if (num == 1) storeApp.mostrar_alerta(escapar_html(res?.message || "Ocurrio un error, re-intente más tarde."), 'error')
         hayMas.value = false
         return false
     }
@@ -298,7 +299,7 @@ async function cargar_estadisticas(){
     if (res){
         storeApp.loading = false
         if (res?.error){
-            storeApp.mostrar_alerta( "Ocurrio un error al cargar las estadísticas" )
+            storeApp.mostrar_alerta("Ocurrio un error al cargar las estadísticas", 'error')
             return false
         }
         estadisticas_inc.value = res?.items

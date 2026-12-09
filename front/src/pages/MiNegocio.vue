@@ -251,6 +251,7 @@ import { http, guardar_foto_articulo, obtener_mi_perfil, listar_mis_precios, edi
 import { validar_precio } from '../utils/precio'
 import { dia_desde_hoy, es_fecha_futura, MENSAJE_FECHA_FUTURA } from '../utils/fecha'
 import { AppStore } from '../stores/app'
+import { escapar_html } from '@/utils/html'
 
 // Mismos campos que config/negocio.js del back (CAMPOS_PERFIL)
 const CAMPOS_PERFIL = [
@@ -294,7 +295,7 @@ async function cargar_mis_precios(reiniciar = false) {
     mis_precios.value.push(...(r.items || []))
     total_precios.value = r.total || 0
   } catch (err) {
-    storeApp.mostrar_alerta(mensaje_error(err, 'No se pudieron obtener los precios'))
+    storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'No se pudieron obtener los precios')), 'error')
   } finally {
     cargandoPrecios.value = false
   }
@@ -317,7 +318,7 @@ function cancelar_edicion() {
 async function guardar_edicion(p) {
   const validacion = validar_precio(edicion.valor)
   if (!validacion.ok) {
-    storeApp.mostrar_alerta(validacion.mensaje)
+    storeApp.mostrar_alerta(validacion.mensaje, 'warning')
     return
   }
   editando.value = true
@@ -325,9 +326,9 @@ async function guardar_edicion(p) {
     await editar_mi_precio(p.id, validacion.precio)
     p.precio = validacion.precio
     cancelar_edicion()
-    storeApp.mostrar_alerta('Precio actualizado')
+    storeApp.mostrar_alerta('Precio actualizado', 'success')
   } catch (err) {
-    storeApp.mostrar_alerta(mensaje_error(err, 'No se pudo editar el precio'))
+    storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'No se pudo editar el precio')), 'error')
   } finally {
     editando.value = false
   }
@@ -337,15 +338,16 @@ function eliminar_precio_propio(p) {
   storeApp.mostrar_confirm({
     title: 'Eliminar precio',
     text: `Se eliminará el precio de ${p.producto} en ${p.local || 'el local'}, también de la búsqueda pública. ¿Continuar?`,
+    texto_plano: true,
     severity_confirmar: 'danger',
     confirmar_accion: async () => {
       try {
         await eliminar_mi_precio(p.id)
         mis_precios.value = mis_precios.value.filter((x) => x.id !== p.id)
         total_precios.value = Math.max(0, total_precios.value - 1)
-        storeApp.mostrar_alerta('Precio eliminado')
+        storeApp.mostrar_alerta('Precio eliminado', 'success')
       } catch (err) {
-        storeApp.mostrar_alerta(mensaje_error(err, 'No se pudo eliminar el precio'))
+        storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'No se pudo eliminar el precio')), 'error')
       }
     },
   })
@@ -412,7 +414,7 @@ function abrir_formulario_local(local = null) {
 
 async function agregar_local(datos) {
   if (!datos.nombre) {
-    storeApp.mostrar_alerta('Debe indicar el nombre del local')
+    storeApp.mostrar_alerta('Debe indicar el nombre del local', 'warning')
     return false
   }
   try {
@@ -421,14 +423,14 @@ async function agregar_local(datos) {
     mensajeExito.value = `Local creado. Código: ${creado.codigo || '—'}`
     return true
   } catch (err) {
-    storeApp.mostrar_alerta(mensaje_error(err, 'No se pudo crear el local'))
+    storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'No se pudo crear el local')), 'error')
     return false
   }
 }
 
 async function guardar_local(local, datos) {
   if (!datos.nombre) {
-    storeApp.mostrar_alerta('Debe indicar el nombre del local')
+    storeApp.mostrar_alerta('Debe indicar el nombre del local', 'warning')
     return false
   }
   try {
@@ -436,7 +438,7 @@ async function guardar_local(local, datos) {
     mensajeExito.value = 'Local actualizado'
     return true
   } catch (err) {
-    storeApp.mostrar_alerta(mensaje_error(err, 'No se pudo guardar el local'))
+    storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'No se pudo guardar el local')), 'error')
     return false
   }
 }
@@ -445,13 +447,14 @@ function eliminar_local(local) {
   storeApp.mostrar_confirm({
     title: 'Eliminar local',
     text: `Se eliminará "${local.nombre || 'el local'}", sus fotos de artículos y todos sus precios, incluido el histórico, de forma permanente. Esta acción no se puede deshacer. ¿Continuar?`,
+    texto_plano: true,
     severity_confirmar: 'danger',
     confirmar_accion: async () => {
       try {
         await eliminar(local.id)
         if (local_precios.value === local.id) local_precios.value = null
       } catch (err) {
-        storeApp.mostrar_alerta(mensaje_error(err, 'No se pudo eliminar el local'))
+        storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'No se pudo eliminar el local')), 'error')
       }
     },
   })
@@ -613,7 +616,7 @@ async function enviar_precios() {
   errores_servidor.value = {}
   const claves = Object.keys(errores_locales.value)
   if (claves.length) {
-    storeApp.mostrar_alerta('Revisá los campos marcados en rojo')
+    storeApp.mostrar_alerta('Revisá los campos marcados en rojo', 'warning')
     enfocar(claves[0])
     return
   }
@@ -636,7 +639,7 @@ async function enviar_precios() {
   try {
     const res = await enviar_carga_precios(cuerpo)
     if (!res?.items) {
-      storeApp.mostrar_alerta(res?.error || 'No se pudieron cargar los precios')
+      storeApp.mostrar_alerta(escapar_html(res?.error || 'No se pudieron cargar los precios'), 'error')
       return
     }
     const items = res.items
@@ -670,7 +673,7 @@ async function enviar_precios() {
     const pendientes = origen.filter((i) => motivo_por_origen.has(i))
     filas.value = pendientes.length ? pendientes.map((i) => filas.value[i]) : [filas_vacia()]
     pendientes.forEach((oi, j) => { errores_servidor.value[clave(j, 'nombre')] = motivo_por_origen.get(oi) })
-    if (pendientes.length) storeApp.mostrar_alerta(`Algunas filas no se cargaron: ${pendientes.map((oi) => `Fila ${oi + 1}: ${motivo_por_origen.get(oi)}`).join('; ')}`)
+    if (pendientes.length) storeApp.mostrar_alerta(escapar_html(`Algunas filas no se cargaron: ${pendientes.map((oi) => `Fila ${oi + 1}: ${motivo_por_origen.get(oi)}`).join('; ')}`), 'warning')
     intento_envio.value = false
     limpiar_tocados()
     cargar_mis_precios(true)
@@ -681,10 +684,10 @@ async function enviar_precios() {
         const key = e.fila ? clave(origen[e.fila - 1] ?? 0, e.campo) : e.campo
         errores_servidor.value[key] = e.mensaje
       }
-      storeApp.mostrar_alerta('Revisá los campos marcados en rojo')
+      storeApp.mostrar_alerta('Revisá los campos marcados en rojo', 'warning')
       enfocar(Object.keys(errores_servidor.value)[0])
     } else {
-      storeApp.mostrar_alerta(mensaje_error(err, 'Error al enviar los precios'))
+      storeApp.mostrar_alerta(escapar_html(mensaje_error(err, 'Error al enviar los precios')), 'error')
     }
   } finally {
     enviandoPrecios.value = false
