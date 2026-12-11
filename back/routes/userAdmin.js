@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt')
 const axios = require('axios')
 const { firmar_token, cargar_usuario } = require('../helpers/auth')
 const sso = require('../sso')
+const eventos_sgi = require('../helpers/eventos_sgi')
 const { validar_password } = require('../helpers/password_reglas')
 const { es_admin } = require('../helpers/authorization')
 
@@ -128,6 +129,8 @@ router.post('/sso_login', async function (req, res) {
     if (!u_data) return responder_err(res, 'Usuario no encontrado', 'DO_LOGIN')
 
     const token_local = firmar_token({ id: usuario.id, email: usuario.email })
+
+    eventos_sgi.inicioSesionGoogle(es_nuevo)
 
     responder_ok(res, {
       token: token_local,

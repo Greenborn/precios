@@ -6,6 +6,7 @@ const fs = require("fs")
 const busqueda_productos = require("../controllers/busqueda_productos")
 const precios_negocio = require("../controllers/precios_negocio")
 const utils = require("../helpers/utils")
+const eventos_sgi = require("../helpers/eventos_sgi")
 const { branches_publicos } = require("../helpers/branch_publico")
 const { precios_publicos } = require("../helpers/precio_publico")
 
@@ -282,8 +283,10 @@ router.get('/precios', async function (req, res) {
     if (!es_alquiler) enriquecer(resultado.items)
 
     // Historial solo en la primera página (no por cada scroll)
-    if (resultado.pagina === 1)
+    if (resultado.pagina === 1) {
       registrar_historial(product_name, resultado.total, req)
+      eventos_sgi.busqueda(product_name, resultado.total)
+    }
 
     res.status(200).send({ stat: true, ...resultado, items: precios_publicos(resultado.items) })
   } catch (error) {

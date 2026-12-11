@@ -10,6 +10,7 @@ const sync_cache = require("../controllers/sync_cache")
 const { obtener_o_crear_local_sin_local } = require("../helpers/locales_branch")
 const { sincronizar_comercio } = require("../controllers/comercios_cache")
 const { validar_precio } = require("../helpers/precio")
+const eventos_sgi = require("../helpers/eventos_sgi")
 const { validar_fecha_precio, MENSAJES_FECHA, dia_desde_hoy } = require('../helpers/fecha_precio')
 const { es_sucursal_negocio, motivo_sucursal_negocio, registrar_descartes_csv } = require('../helpers/importacion')
 const precios_negocio = require("../controllers/precios_negocio")
@@ -612,8 +613,10 @@ router.put('/cargar_precios_formulario', async function (req, res) {
 
         if (cargados == 0)
             res.status(200).send({ stat: false, error: "No se pudo cargar ningún precio, verifique los datos e reintente" })
-        else
+        else {
+            eventos_sgi.precioComunitarioCargado(COMERCIO, cargados, con_error)
             res.status(200).send({ stat: true, items: { cargados: cargados, con_error: con_error } })
+        }
     } catch (error) {
         console.log("error al cargar precios por formulario", error)
         res.status(200).send({ stat: false, error: "Error interno, reintente luego" })
