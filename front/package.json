@@ -17,7 +17,7 @@
     "@greenborn/vue-greenborn-modal-manager": "^1.8.1",
     "@greenborn/vue-greenborn-money-input": "^1.1.0",
     "@greenborn/vue-greenborn-perfil": "^0.1.0",
-    "@greenborn/vue-greenborn-reporte-contextual": "^0.1.9",
+    "@greenborn/vue-greenborn-reporte-contextual": "^0.2.0",
     "@greenborn/vue-greenborn-tree-view": "^1.0.0",
     "@greenborn/vue-side-menu": "^1.1.3",
     "@greenborn/vue-table-editor": "^1.4.9",
