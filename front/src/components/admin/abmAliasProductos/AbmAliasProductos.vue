@@ -16,8 +16,19 @@
             aria-label="Buscar producto por nombre"
             @input="on_busqueda" />
           <label class="d-flex align-items-center gap-2 small mb-0">
-            <input type="checkbox" v-model="solo_sin_alias" @change="recargar_desde_inicio" />
-            <span>Solo productos sin alias</span>
+            <span class="text-nowrap">Productos con menos de</span>
+            <input
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              class="form-control form-control-sm alias-col__n"
+              v-model.number="max_alias"
+              aria-label="Cantidad máxima de alias (menos de)"
+              @keydown="solo_digitos"
+              @input="on_max_alias"
+              @blur="normalizar_max_alias" />
+            <span class="text-nowrap">alias</span>
           </label>
         </div>
 
@@ -166,7 +177,8 @@
 
   // Columna 1
   const busqueda = ref('')
-  const solo_sin_alias = ref(true)
+  const max_alias = ref(1) // filtra productos con menos de N alias; vacio o invalido = sin filtro
+  let timer_max_alias = null
   const productos = ref([])
   const seleccionados = ref([]) // { id, name }, se conserva al cambiar de pagina o de busqueda
   const cargando_productos = ref(false)
@@ -204,9 +216,10 @@
   async function cargar_productos() {
     cargando_productos.value = true
     try {
+      const n = Math.trunc(Number(max_alias.value))
       const res = await buscar_productos_agrupados({
         search: busqueda.value.trim(),
-        sin_alias: solo_sin_alias.value ? 1 : 0,
+        ...(Number.isFinite(n) && n >= 1 && max_alias.value !== '' ? { max_alias: n } : {}),
         page: pagina.value,
         limit: TAMANO_PAGINA,
       })
@@ -233,6 +246,22 @@
   function recargar_desde_inicio() {
     pagina.value = 1
     cargar_productos()
+  }
+
+  // Solo enteros: bloquea e, E, +, - , . y ,
+  function solo_digitos(ev) {
+    if (['e', 'E', '+', '-', '.', ','].includes(ev.key)) ev.preventDefault()
+  }
+
+  // Al salir del campo: entero >= 1, o vacio (sin filtro)
+  function normalizar_max_alias() {
+    const n = Math.trunc(Number(max_alias.value))
+    max_alias.value = Number.isFinite(n) && n >= 1 ? n : (max_alias.value === '' ? '' : 1)
+  }
+
+  function on_max_alias() {
+    clearTimeout(timer_max_alias)
+    timer_max_alias = setTimeout(recargar_desde_inicio, 300)
   }
 
   function on_busqueda() {
@@ -403,6 +432,7 @@
 
   onBeforeUnmount(() => {
     clearTimeout(timer_busqueda)
+    clearTimeout(timer_max_alias)
     clearTimeout(timer_filtro_alias)
   })
 </script>
@@ -435,6 +465,10 @@
   .alias-col__filtros {
     padding: 0.6rem 0.75rem;
     border-bottom: 1px solid var(--gb-border, #dee2e6);
+  }
+
+  .alias-col__n {
+    width: 5rem;
   }
 
   .alias-col__body {

@@ -233,7 +233,7 @@ router.delete('/delete_one', async function (req, res) {
 // Vista agrupada (mismo manejo que alias de categorias): un alias agrupa N productos.
 //   GET  /agrupados/nombres                                   alias distintos con cantidad de productos
 //   GET  /agrupados/productos_de?alias=                       productos asociados a un alias
-//   GET  /agrupados/productos?search=&sin_alias=1&page=&limit= productos (paginado) para elegir
+//   GET  /agrupados/productos?search=&sin_alias=1&max_alias=N&page=&limit= productos (paginado) para elegir
 //   POST /agrupados/crear      { alias, product_ids[] }       agrega el alias a esos productos
 //   POST /agrupados/eliminar   { alias }                      quita el alias de todos sus productos
 //   POST /agrupados/renombrar  { alias, nuevo, unir }         renombra; si `nuevo` existe responde
@@ -344,6 +344,8 @@ router.get('/agrupados/productos', async function (req, res) {
   try {
     const search = String(req.query.search || '').trim()
     const sin_alias = String(req.query.sin_alias || '') === '1'
+    // `max_alias=N` (N >= 1): solo productos con menos de N alias. Sin valor valido, no filtra.
+    const max_alias = parseInt(req.query.max_alias, 10)
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100)
     const page = Math.max(parseInt(req.query.page) || 1, 1)
 
@@ -351,6 +353,12 @@ router.get('/agrupados/productos', async function (req, res) {
     const filtrar = (q) => {
       if (search) q = q.where('name', 'like', `%${search}%`)
       if (sin_alias) q = q.whereNotIn('id', global.knex('alias_productos').select('product_id'))
+      if (Number.isInteger(max_alias) && max_alias >= 1) {
+        q = q.whereRaw(
+          '(select count(*) from alias_productos ap where ap.product_id = products.id) < ?',
+          [max_alias]
+        )
+      }
       return q
     }
     const total_row = await filtrar(global.knex('products')).count({ total: 'id' }).first()
