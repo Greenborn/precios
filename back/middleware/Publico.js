@@ -18,7 +18,12 @@ router.use("/categorias", require("../routes/categorias"))
 router.use("/productos", require("../routes/productos"))
 router.use("/chatbot", require("../routes/chatbot"))
 
+router.get("/health", (request, response) => {
+  response.status(200).send({ stat: true, status: "ok" })
+})
+
 var paths = [
+  { path: "/health", public: true },
   { path: "/busqueda/precios", public: true },
   { path: "/busqueda/promociones", public: true },
   { path: "/chatbot/chat_bot_rsp", public: true },
