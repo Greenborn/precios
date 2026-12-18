@@ -55,6 +55,7 @@ const PERMISOS = [
   { nombre: 'indices_precios.eliminar', descripcion: 'Eliminar índices de precios' },
   { nombre: 'estadisticas.ver',      descripcion: 'Ver estadísticas (evolución de precios)' },
   { nombre: 'estadisticas.ejecutar', descripcion: 'Ejecutar análisis de estadísticas' },
+  { nombre: 'busquedas.ver', descripcion: 'Búsquedas históricas de precios por fecha de corte' },
   { nombre: 'productos_cat_nominal.ver',    descripcion: 'Ver vista Productos Cat Nominal' },
   { nombre: 'productos_cat_nominal.editar', descripcion: 'Relacionar alias de productos con alias de categorías' },
 ]
@@ -80,6 +81,7 @@ const RUTAS = [
   { path: 'productos_cat_nominal', componente: 'ProductosCatNominal', icon: 'pi-link', title: 'Productos Cat Nominal', orden_visualizacion: 9 },
   { path: 'estadisticas', componente: '', icon: 'pi-chart-bar', title: 'Estadísticas', orden_visualizacion: 10 },
   { path: 'evolucion_precios', componente: 'EvolucionPrecios', icon: 'pi-chart-line', title: 'Evolución de precios', orden_visualizacion: 1, root: 'estadisticas' },
+  { path: 'busqueda_historica', componente: 'BusquedaHistorica', icon: 'pi-search', title: 'Búsqueda histórica', orden_visualizacion: 11 },
 ]
 
 async function seed_rbac() {

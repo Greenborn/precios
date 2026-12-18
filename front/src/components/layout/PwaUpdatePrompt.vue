@@ -2,14 +2,20 @@
   <div v-if="needRefresh" class="pwa-update-toast" role="status">
     <span class="pwa-update-toast__texto">Hay una versión nueva de Precios disponible.</span>
     <div class="pwa-update-toast__acciones">
-      <button type="button" class="btn btn-sm btn-primary" @click="applyUpdate">Actualizar</button>
-      <button type="button" class="btn btn-sm btn-secondary" @click="needRefresh = false">Más tarde</button>
+      <button type="button" class="btn btn-sm btn-primary" :disabled="actualizando" @click="applyUpdate">{{ actualizando ? 'Actualizando…' : 'Actualizar' }}</button>
+      <button type="button" class="btn btn-sm btn-secondary" @click="ocultar">Más tarde</button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { needRefresh, applyUpdate } from '@/pwa'
+import { ref, computed } from 'vue'
+import { needRefresh as hayNueva, actualizando, applyUpdate } from '@/pwa'
+
+// "Más tarde" solo oculta el aviso; la detección sigue activa (polling + auto-aplicar al ocultar pestaña).
+const descartado = ref(false)
+const needRefresh = computed(() => hayNueva.value && !descartado.value)
+function ocultar() { descartado.value = true }
 </script>
 
 <style scoped>

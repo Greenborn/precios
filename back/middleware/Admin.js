@@ -24,6 +24,7 @@ router.use("/precios_comunitarios", require("../routes/preciosComunitarios"))
 router.use("/precios_hoy", require("../routes/preciosHoy"))
 router.use("/locales", require("../routes/localesAdmin"))
 router.use("/estadisticas_evolucion", require("../routes/estadisticasEvolucion"))
+router.use("/busqueda_historica", require("../routes/busquedaHistorica"))
 
 var paths = [
   { path: "/user/login", public: true },
@@ -102,8 +103,10 @@ var paths = [
   { path: "/precios_hoy/list", permisos: ["precios_hoy.listar"] },
   { path: "/estadisticas_evolucion/estado", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/resultado", permisos: ["estadisticas.ver"] },
+  { path: "/estadisticas_evolucion/diaria", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/iniciar", permisos: ["estadisticas.ejecutar"] },
   { path: "/estadisticas_evolucion/cancelar", permisos: ["estadisticas.ejecutar"] },
+  { path: "/busqueda_historica/buscar", permisos: ["busquedas.ver"] },
   { path: "/locales/get_all", permisos: ["locales.ver"] },
   { path: "/locales/put_one", permisos: ["locales.editar"] },
   { path: "/comercios", public: true },

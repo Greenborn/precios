@@ -42,6 +42,7 @@ front/
 
 - [Arquitectura](./arquitectura.md) - Estructura de componentes y flujos
 - [Definición Técnica](./definicion_tecnica.md) - Stack, configuración, instalación
+- [PWA y autoactualización](./pwa.md) - Service worker, `version.json` y aviso de nueva versión
 
 ## 🚀 Inicio Rápido
 

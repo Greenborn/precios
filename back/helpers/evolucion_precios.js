@@ -7,11 +7,9 @@
 // actualizo en un mes, queda fuera de ese mes y del siguiente; acotados para neutralizar errores de carga) y el indice es el
 // producto acumulado con base 100 en el primer mes con datos.
 //
-// Variacion intermensual (variacion_intermensual_pct): MEDIANA (en %) de los cocientes
-// p1/p0 (acotados igual que arriba) de los productos presentes en dos meses consecutivos.
-// A diferencia de la media geometrica del indice, la mediana es robusta a valores extremos
-// y refleja la variacion tipica de un producto de un mes al siguiente. Es 0 si no hay mes
-// anterior comparable.
+// Variacion intermensual (variacion_intermensual_pct): es la MISMA estadistica que la
+// variacion mensual del indice (media geometrica de los cocientes p1/p0 acotados), para que
+// la barra y el indice siempre coincidan en signo y valor. Es 0 si no hay mes anterior comparable.
 //
 // No bloquea el servidor: cada mes es una consulta agrupada a la base y entre meses se
 // cede el event loop. El progreso se persiste en evolucion_precios_job.
@@ -39,6 +37,9 @@ function lista_periodos(desde, hasta) {
   return out
 }
 
+// Precio de cada producto en un periodo M = promedio de sus registros con fecha en
+// [1 de M, 1 de M+1). La barra/variacion de M compara el promedio de M-1 con el de M,
+// es decir, el intervalo "del 1 de (M-1) al 1 de M".
 async function promedios_mes(periodo) {
   const [d, h] = limites(periodo)
   const filas = await global.knex('price')
@@ -103,22 +104,17 @@ async function ejecutar(job_id) {
       }
       if (anterior) {
         let suma_log = 0
-        const ratios = []
         for (const [id, p1] of actual) {
           const p0 = anterior.get(id)
           if (!p0) continue
           const r = Math.min(RATIO_MAX, Math.max(RATIO_MIN, p1 / p0))
           suma_log += Math.log(r)
-          ratios.push(r)
           comparados++
         }
         if (comparados > 0) {
           variacion = (Math.exp(suma_log / comparados) - 1) * 100
           indice = indice * (1 + variacion / 100)
-          ratios.sort((a, b) => a - b)
-          const m = ratios.length >> 1
-          const mediana = ratios.length % 2 ? ratios[m] : (ratios[m - 1] + ratios[m]) / 2
-          intermensual = (mediana - 1) * 100
+          intermensual = variacion
         }
       }
       {

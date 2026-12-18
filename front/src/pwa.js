@@ -1,46 +1,35 @@
 /**
- * Registro del service worker (vite-plugin-pwa, registerType: 'prompt').
+ * Autoactualización PWA (vite-plugin-pwa, registerType: 'prompt') sobre el composable
+ * `useAutoUpdatePwa` de @greenborn/vue-greenborn-sso-front (misma lógica que el SGI).
  *
- * - Se busca una versión nueva al cargar y cada hora.
- * - Cuando hay build nueva, `needRefresh` pasa a true (PwaUpdatePrompt.vue ofrece actualizar).
+ * - Detecta versión nueva por `onNeedRefresh` del SW y por polling de /version.json (5 min y al volver a la pestaña).
+ * - `applyUpdate` espera la instalación/activación del SW nuevo y recarga con ?v= (evita index.html cacheado).
  * - Si el usuario no actualiza, se aplica sola al ocultarse la pestaña (nunca a mitad de un formulario).
  */
-import { ref } from 'vue'
 import { registerSW } from 'virtual:pwa-register'
+import { useAutoUpdatePwa } from '@greenborn/vue-greenborn-sso-front'
 
-export const needRefresh = ref(false)
-export const offlineReady = ref(false)
+const autoUpdate = useAutoUpdatePwa({
+  versionUrl: '/version.json',
+  currentVersion: __APP_VERSION__,
+  autoApplyOnHidden: true,
+})
+
+export const needRefresh = autoUpdate.updateAvailable
+export const actualizando = autoUpdate.actualizando
+export const applyUpdate = autoUpdate.aplicarActualizacion
 
 const CADA_HORA_MS = 60 * 60 * 1000
 
-let updateSW = () => {}
-
-export function applyUpdate() {
-  updateSW(true)
-}
-
-function aplicarAlOcultarse() {
-  const aplicar = () => {
-    if (document.visibilityState === 'hidden' && needRefresh.value) {
-      document.removeEventListener('visibilitychange', aplicar)
-      applyUpdate()
-    }
-  }
-  document.addEventListener('visibilitychange', aplicar)
-}
-
 export function initPwa() {
-  updateSW = registerSW({
+  registerSW({
     immediate: true,
-    onNeedRefresh() {
-      needRefresh.value = true
-      aplicarAlOcultarse()
-    },
+    onNeedRefresh: autoUpdate.marcarActualizacionDisponible,
+    // El SW nuevo tomó el control: una sola recarga, con URL distinta.
+    onNeedReload: autoUpdate.recargar,
     onRegisteredSW(_url, registro) {
       if (registro) setInterval(() => registro.update().catch(() => {}), CADA_HORA_MS)
     },
-    onOfflineReady() {
-      offlineReady.value = true
-    },
   })
+  autoUpdate.iniciarPolling()
 }

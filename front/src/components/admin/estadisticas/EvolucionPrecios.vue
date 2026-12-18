@@ -49,6 +49,8 @@
         type="bar" :data="intermensualData" :options="intermensualOptions" height="260px"
         nombre-archivo="evolucion-precios-variacion-intermensual"
       />
+      <p class="small text-muted">Doble click sobre una barra para ver la evolución diaria de ese mes.</p>
+      <DetalleDiario v-model:visible="detalle.visible" :periodo="detalle.periodo" />
     </template>
   </AbmShell>
 </template>
@@ -58,6 +60,8 @@
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import Chart from '@/components/ui/Chart.vue'
   import GraficoPublicable from '@/components/ui/GraficoPublicable.vue'
+  import DetalleDiario from '@/components/admin/estadisticas/DetalleDiario.vue'
+  import { intervaloIntermensual, periodoAnterior } from '@/utils/periodosEvolucion'
   import { iniciar, cancelar, estado, resultado } from '@/api/admin/estadisticasEvolucion'
   import { AppStore } from '@/stores/app'
 
@@ -89,15 +93,17 @@
   // Metodologia al pie de cada grafico (se exporta junto con la imagen)
   const metodologiaIndice = computed(() => {
     const base = puntos.value[0]?.periodo
-    return `índice encadenado mensual. Para cada mes se calcula el precio promedio por producto (todos los locales). ` +
-      `Para los productos con precio en dos meses consecutivos se toma el cociente de precios; la variación mensual es la media geométrica ` +
-      `de esos cocientes, acotados entre ×0,5 y ×2 para neutralizar errores de carga. El índice acumula esas variaciones con base 100 = ${base}. ` +
+    return `índice encadenado mensual. Cada mes usa el precio promedio por producto de todos sus registros (del 1 de cada mes al 1 del mes siguiente, sin incluirlo; todos los locales). ` +
+      `Para los productos con precio en dos meses consecutivos se toma el cociente de precios; la variación mensual de un mes M es la media geométrica ` +
+      `de esos cocientes (intervalo del 1 de M-1 al 1 de M), acotados entre ×0,5 y ×2 para neutralizar errores de carga. El índice acumula esas variaciones con base 100 = ${base}. ` +
       `Solo cuentan los meses con precios de al menos 10.000 productos, y un producto que no se actualizó en un mes queda fuera de ese mes y del siguiente.`
   })
-  const metodologiaRegistros = 'cantidad de registros de precio cargados en cada mes (precios mayores a cero), sumados en todos los locales y productos. ' +
+  const metodologiaRegistros = 'cantidad de registros de precio cargados en cada mes (fecha del 1 al último día del mes; precios mayores a cero), sumados en todos los locales y productos. ' +
     'Incluye también los meses sin muestra suficiente para índice, así se ve la cobertura de los datos.'
-  const metodologiaIntermensual = 'mediana de la variación porcentual de precio (p1/p0, acotada entre ×0,5 y ×2) de los productos presentes en dos meses consecutivos. ' +
-    'Verde = suba, rojo = baja. Los meses sin muestra suficiente no se grafican. A diferencia de la media geométrica del índice, la mediana no se ve afectada por valores extremos.'
+  const metodologiaIntermensual = 'cada barra es la variación acumulada durante un mes calendario, rotulada con ese mes (ej.: la barra de noviembre es la variación del 1 de noviembre al 1 de diciembre, ' +
+    'comparando el precio promedio de cada producto al inicio y al final de ese intervalo). ' +
+    'Se usa la misma estadística que la variación mensual del índice: media geométrica de p1/p0 (acotada entre ×0,5 y ×2) de los productos presentes en ambos meses. Verde = suba, rojo = baja. ' +
+    'Los meses sin muestra suficiente, o sin mes anterior comparable, no se grafican.'
 
   const chartData = computed(() => ({
     labels: validos.value.map(p => p.periodo),
@@ -107,10 +113,13 @@
     labels: puntos.value.map(p => p.periodo),
     datasets: [{ label: 'Registros de precios', data: puntos.value.map(p => p.registros), tension: 0, pointRadius: 2 }],
   }))
+  // Solo meses con mes anterior comparable: el primero y los posteriores a un mes sin muestra no tienen variacion
+  const intermensualValidos = computed(() => validos.value.filter(p => p.productos_comparados > 0))
   const intermensualData = computed(() => {
-    const v = validos.value.slice(1) // el primer mes no tiene mes anterior
+    const v = intermensualValidos.value
+    // Cada barra se rotula con el mes que acumula la variacion (noviembre = del 1 de nov. al 1 de dic.)
     return {
-      labels: v.map(p => p.periodo),
+      labels: v.map(p => periodoAnterior(p.periodo)),
       datasets: [{
         label: 'Variación intermensual (%)',
         data: v.map(p => +p.variacion_intermensual_pct.toFixed(2)),
@@ -118,9 +127,35 @@
       }],
     }
   })
+  // Doble click sobre una barra: Chart.js no tiene evento dblclick, se detectan dos clicks
+  // seguidos sobre la misma barra. El periodo (M) sale del indice de la barra en intermensualValidos
+  // (la etiqueta muestra M-1, el mes acumulado en el que se mide).
+  const detalle = ref({ visible: false, periodo: '' })
+  let ultimoClick = { periodo: '', t: 0 }
+  function onClickBarra(_evt, elementos) {
+    if (!elementos.length) return
+    const periodo = intermensualValidos.value[elementos[0].index]?.periodo
+    if (!periodo) return
+    const ahora = Date.now()
+    if (ultimoClick.periodo === periodo && ahora - ultimoClick.t < 400) {
+      ultimoClick = { periodo: '', t: 0 }
+      detalle.value = { visible: true, periodo }
+    } else {
+      ultimoClick = { periodo, t: ahora }
+    }
+  }
   const intermensualOptions = {
     animation: false,
-    plugins: { tooltip: { callbacks: { afterLabel: () => 'Mediana de p1/p0 de productos en meses consecutivos' } } },
+    onClick: onClickBarra,
+    plugins: { tooltip: { callbacks: {
+      title: (items) => `Variación de ${items[0].label}: ${intervaloIntermensual(intermensualValidos.value[items[0].dataIndex].periodo).texto}`,
+      afterLabel: (c) => {
+        const p = intermensualValidos.value[c.dataIndex]
+        const lineas = ['Media geométrica de p1/p0 de productos en ambos meses']
+        if (p) lineas.push(`Variación mensual del índice (media geométrica): ${p.variacion_pct.toFixed(2)}%`, `Productos comparados: ${p.productos_comparados}`)
+        return lineas
+      },
+    } } },
   }
   // Sin animacion: los graficos se redibujan en cada avance del progreso
   const registrosOptions = { animation: false }

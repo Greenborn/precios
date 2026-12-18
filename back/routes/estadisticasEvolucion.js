@@ -3,6 +3,7 @@ const express = require('express')
 const router = express.Router()
 module.exports = router
 const evolucion = require('../helpers/evolucion_precios')
+const diaria = require('../helpers/evolucion_diaria')
 
 const ok = (res, data) => res.status(200).send({ stat: true, data })
 const err = (res, text) => res.status(200).send({ stat: false, text })
@@ -36,6 +37,15 @@ router.get('/resultado', async (req, res) => {
     if (!id) return ok(res, { job_id: null, puntos: [] })
     const puntos = await global.knex('evolucion_precios_punto').where({ job_id: id }).orderBy('periodo')
     ok(res, { job_id: Number(id), puntos })
+  } catch (e) { err(res, e.message) }
+})
+
+// GET /diaria?periodo=YYYY-MM - evolucion diaria de precios dentro del mes (calculo bajo demanda)
+router.get('/diaria', async (req, res) => {
+  try {
+    const periodo = String(req.query.periodo || '')
+    if (!diaria.PERIODO_RE.test(periodo)) return err(res, 'Periodo inválido (formato YYYY-MM).')
+    ok(res, await diaria.calcular(periodo))
   } catch (e) { err(res, e.message) }
 })
 
