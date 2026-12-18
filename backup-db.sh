@@ -6,85 +6,58 @@ set -uo pipefail
 #  Genera un backup (mysqldump comprimido) de la base de datos
 #  de lab_precios vía SSH y lo guarda en la unidad local de backups.
 #
+#  Uso: bash backup-db.sh        (sin parámetros)
+#
+#  Configuración: backup-config.json (gitignorado; ver
+#  backup-config.example.json). Ruta alternativa con la variable
+#  de entorno BACKUP_CONFIG.
+#
 #  Credenciales MySQL: se leen del .env remoto (back/.env) en el
 #  servidor, así no hace falta conocerlas localmente.
-#  Destino local:  /media/debian/bk_01/lab_precios_db/
-#  Archivo:        <base>_<YYYYmmdd_HHMMSS>.sql.gz
+#  Archivo:  <base>_<YYYYmmdd_HHMMSS>.sql.gz
 # ============================================================
 
-# ---------- defaults adaptados a lab_precios ----------
-DEFAULT_RUN_AS="apps"
-DEFAULT_DEPLOY_PATH="/home/apps/ejecucion/lab_precios"
-DEFAULT_BACKUP_ROOT="/media/debian/bk_01"
-DEFAULT_BACKUP_SUBDIR="lab_precios_db"
-
-# ---------- variables configurables ----------
-SSH_HOST=""
-SSH_USER=""
-SSH_PORT="22"
-SSH_PASS=""
-SSH_KEY=""
-DEPLOY_PATH="$DEFAULT_DEPLOY_PATH"
-RUN_AS="$DEFAULT_RUN_AS"
-BACKUP_ROOT="$DEFAULT_BACKUP_ROOT"
-BACKUP_SUBDIR="$DEFAULT_BACKUP_SUBDIR"
-
-# ---------- helpers ----------
 die() { echo "ERROR: $1" >&2; exit 1; }
 info() { echo "==> $1"; }
 
-usage() {
-  cat <<'EOF'
-Uso: bash backup-db.sh [--flag=valor ...]
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CONFIG_FILE="${BACKUP_CONFIG:-$SCRIPT_DIR/backup-config.json}"
 
-Flags:
-  --host=HOST          IP o dominio del servidor (requerido)
-  --user=USUARIO       Usuario SSH (requerido)
-  --port=PUERTO        Puerto SSH (default: 22)
-  --password=CLAVE     Contraseña SSH (alternativa a --key)
-  --key=RUTA           Ruta a archivo .pem (alternativa a --password)
-  --deploy-path=RUTA   Ruta del proyecto backend en el servidor (default: /home/apps/ejecucion/lab_precios)
-  --run-as=USUARIO     Usuario dueño del deploy; si se indica, mysqldump corre vía sudo -u (default: apps)
-  --backup-root=RUTA   Unidad local de backups (default: /media/debian/bk_01)
-  --subdir=NOMBRE      Subdirectorio dentro de backup-root (default: lab_precios_db)
-  -h, --help           Muestra esta ayuda
-EOF
-}
+# ---------- cargar configuración ----------
+[ -f "$CONFIG_FILE" ] || die "No existe $CONFIG_FILE (copia backup-config.example.json y completa los datos)"
+command -v node >/dev/null || die "node no instalado (se usa para leer $CONFIG_FILE)"
 
-# ---------- parseo de flags ----------
-for arg in "$@"; do
-  case "$arg" in
-    --host=*)        SSH_HOST="${arg#*=}" ;;
-    --user=*)        SSH_USER="${arg#*=}" ;;
-    --port=*)        SSH_PORT="${arg#*=}" ;;
-    --password=*)    SSH_PASS="${arg#*=}" ;;
-    --key=*)         SSH_KEY="${arg#*=}" ;;
-    --deploy-path=*) DEPLOY_PATH="${arg#*=}" ;;
-    --run-as=*)      RUN_AS="${arg#*=}" ;;
-    --backup-root=*) BACKUP_ROOT="${arg#*=}" ;;
-    --subdir=*)      BACKUP_SUBDIR="${arg#*=}" ;;
-    -h|--help)       usage; exit 0 ;;
-    *) die "Flag desconocido: $arg (usa --help)" ;;
-  esac
-done
+CONFIG_VARS="$(node -e '
+const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const map = { host: "SSH_HOST", user: "SSH_USER", port: "SSH_PORT", password: "SSH_PASS", key: "SSH_KEY",
+  runAs: "RUN_AS", deployPath: "DEPLOY_PATH", backupRoot: "BACKUP_ROOT", backupSubdir: "BACKUP_SUBDIR" };
+const q = v => "\x27" + String(v).split("\x27").join("\x27\\\x27\x27") + "\x27";
+for (const [k, name] of Object.entries(map)) if (c[k] !== undefined && c[k] !== "") console.log(name + "=" + q(c[k]));
+' "$CONFIG_FILE")" || die "No se pudo leer $CONFIG_FILE (¿JSON válido?)"
+eval "$CONFIG_VARS"
 
-# ---------- validar inputs requeridos ----------
-[ -n "$SSH_HOST" ] || die "Falta el host (--host)"
-[ -n "$SSH_USER" ] || die "Falta el usuario SSH (--user)"
+SSH_PORT="${SSH_PORT:-22}"
+RUN_AS="${RUN_AS:-apps}"
+DEPLOY_PATH="${DEPLOY_PATH:-/home/apps/ejecucion/lab_precios}"
+BACKUP_ROOT="${BACKUP_ROOT:-/media/debian/bk_01}"
+BACKUP_SUBDIR="${BACKUP_SUBDIR:-lab_precios_db}"
 
-if [ -n "$SSH_PASS" ] && [ -n "$SSH_KEY" ]; then
-  die "Elige un solo método de autenticación (--password o --key), no ambos"
+# ---------- validar configuración ----------
+[ -n "${SSH_HOST:-}" ] || die "Falta 'host' en $CONFIG_FILE"
+[ -n "${SSH_USER:-}" ] || die "Falta 'user' en $CONFIG_FILE"
+
+if [ -n "${SSH_PASS:-}" ] && [ -n "${SSH_KEY:-}" ]; then
+  die "Elige un solo método de autenticación (password o key), no ambos"
 fi
-if [ -z "$SSH_PASS" ] && [ -z "$SSH_KEY" ]; then
-  die "Falta método de autenticación: usa --password o --key"
+if [ -z "${SSH_PASS:-}" ] && [ -z "${SSH_KEY:-}" ]; then
+  die "Falta método de autenticación: define 'password' o 'key' en $CONFIG_FILE"
 fi
-if [ -n "$SSH_KEY" ]; then
-  [ -f "$SSH_KEY" ] || die "Archivo .pem no existe: $SSH_KEY"
+if [ -n "${SSH_KEY:-}" ]; then
+  [ -f "$SSH_KEY" ] || die "Archivo de clave no existe: $SSH_KEY"
   PERM="$(stat -c '%a' "$SSH_KEY")"
-  [ "$PERM" = "600" ] || info "Aviso: el archivo .pem no tiene permisos 600 (actual: $PERM). Ejecuta: chmod 600 \"$SSH_KEY\""
+  [ "$PERM" = "600" ] || info "Aviso: la clave no tiene permisos 600 (actual: $PERM). Ejecuta: chmod 600 \"$SSH_KEY\""
   command -v ssh >/dev/null || die "ssh no instalado"
-fi
-if [ -n "$SSH_PASS" ]; then
+else
   command -v sshpass >/dev/null || die "sshpass no instalado. Instalar con: apt install sshpass"
 fi
 command -v gzip >/dev/null || die "gzip no instalado"
@@ -97,13 +70,15 @@ mkdir -p "$BACKUP_DIR" || die "No se pudo crear $BACKUP_DIR"
 [ -w "$BACKUP_DIR" ] || die "Sin permisos de escritura en $BACKUP_DIR"
 
 # ---------- comando SSH ----------
-SSH_COMMON="-p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
-if [ -n "$SSH_KEY" ]; then
+# La contraseña se pasa por archivo temporal (-f) para que no aparezca en la lista de procesos.
+SSH_COMMON="-p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
+PWDFILE=""
+if [ -n "${SSH_KEY:-}" ]; then
   SSH_CMD="ssh $SSH_COMMON -i $SSH_KEY $SSH_USER@$SSH_HOST"
 else
   PWDFILE="$(mktemp)"
-  printf '%s\n' "$SSH_PASS" > "$PWDFILE"
   chmod 600 "$PWDFILE"
+  printf '%s\n' "$SSH_PASS" > "$PWDFILE"
   SSH_CMD="sshpass -f $PWDFILE ssh $SSH_COMMON $SSH_USER@$SSH_HOST"
 fi
 
@@ -113,7 +88,7 @@ run_remote() {
 
 PARTIAL_FILE=""
 cleanup() {
-  [ -n "${PWDFILE:-}" ] && rm -f "$PWDFILE"
+  [ -n "$PWDFILE" ] && rm -f "$PWDFILE"
   [ -n "$PARTIAL_FILE" ] && rm -f "$PARTIAL_FILE"
 }
 trap cleanup EXIT

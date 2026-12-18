@@ -1,0 +1,11 @@
+{
+  "host": "IP_O_DOMINIO",
+  "user": "root",
+  "port": "22",
+  "password": "CLAVE_SSH",
+  "key": "",
+  "runAs": "apps",
+  "deployPath": "/home/apps/ejecucion/lab_precios",
+  "backupRoot": "/media/debian/bk_01",
+  "backupSubdir": "lab_precios_db"
+}

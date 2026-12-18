@@ -2,3 +2,4 @@
 extra_services/logs/
 
 deploy-config.json
+backup-config.json
