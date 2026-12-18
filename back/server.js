@@ -278,6 +278,12 @@ async function base_de_datos_iniciada(){
     }
   })
 
+  //ERRORES AL SGI: captura de errores no controlados, consola y middleware de errores (después de las rutas)
+  const eventos_sgi = require('./helpers/eventos_sgi')
+  eventos_sgi.capturarErroresGlobales()
+  eventos_sgi.capturarConsoleError()
+  app_API.use(eventos_sgi.middlewareErrores())
+
   server_API.listen(process.env.service_port_api)
   console.log('Servidor escuchando en: ',process.env.service_port_api)
 

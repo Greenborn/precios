@@ -1,0 +1,31 @@
+{
+  "name": "@greenborn/express-greenborn-sgi-eventos",
+  "version": "0.1.0",
+  "description": "Aviso de eventos y errores del backend Node/Express al panel de eventos internos del SGI: middleware de errores de Express, captura de errores no controlados, eventos de negocio y envío en segundo plano con tiempo límite, sin dependencias.",
+  "main": "src/index.js",
+  "types": "index.d.ts",
+  "files": [
+    "src",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "sgi",
+    "eventos",
+    "errores",
+    "logging",
+    "express",
+    "middleware",
+    "monitoring",
+    "greenborn"
+  ],
+  "author": "2012lucho",
+  "license": "MIT"
+}
