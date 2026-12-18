@@ -32,6 +32,11 @@
       <Chart type="line" :data="chartData" :options="chartOptions" height="320px" />
       <h6 class="mt-4">Registros de precios por mes</h6>
       <Chart type="line" :data="registrosData" :options="registrosOptions" height="260px" />
+      <h6 class="mt-4">Variación intermensual</h6>
+      <Chart type="bar" :data="intermensualData" :options="intermensualOptions" height="260px" />
+      <p class="small text-muted mt-2">
+        Variación intermensual: mediana de la variación porcentual de precio (p1/p0, acotada entre ×0,5 y ×2) de los productos presentes en dos meses consecutivos. Verde = suba, rojo = baja. Los meses sin muestra suficiente no se grafican.
+      </p>
       <p class="small text-muted mt-2">
         Índice encadenado mensual: media geométrica de la variación de precio promedio de los productos presentes en meses consecutivos (variaciones extremas acotadas entre ×0,5 y ×2). Solo cuentan los meses con precios de al menos 10.000 productos, y un producto que no se actualizó en un mes queda fuera de ese mes y del siguiente. Base 100 = {{ puntos[0].periodo }}.
       </p>
@@ -66,12 +71,27 @@
 
   const chartData = computed(() => ({
     labels: validos.value.map(p => p.periodo),
-    datasets: [{ label: 'Índice de precios (base 100)', data: validos.value.map(p => +p.indice.toFixed(2)), tension: 0.2, pointRadius: 2 }],
+    datasets: [{ label: 'Índice de precios (base 100)', data: validos.value.map(p => +p.indice.toFixed(2)), tension: 0, pointRadius: 2 }],
   }))
   const registrosData = computed(() => ({
     labels: puntos.value.map(p => p.periodo),
-    datasets: [{ label: 'Registros de precios', data: puntos.value.map(p => p.registros), tension: 0.2, pointRadius: 2 }],
+    datasets: [{ label: 'Registros de precios', data: puntos.value.map(p => p.registros), tension: 0, pointRadius: 2 }],
   }))
+  const intermensualData = computed(() => {
+    const v = validos.value.slice(1) // el primer mes no tiene mes anterior
+    return {
+      labels: v.map(p => p.periodo),
+      datasets: [{
+        label: 'Variación intermensual (%)',
+        data: v.map(p => +p.variacion_intermensual_pct.toFixed(2)),
+        backgroundColor: v.map(p => p.variacion_intermensual_pct >= 0 ? '#2e9e5b' : '#d64545'),
+      }],
+    }
+  })
+  const intermensualOptions = {
+    animation: false,
+    plugins: { tooltip: { callbacks: { afterLabel: () => 'Mediana de p1/p0 de productos en meses consecutivos' } } },
+  }
   // Sin animacion: los graficos se redibujan en cada avance del progreso
   const registrosOptions = { animation: false }
   const chartOptions = {

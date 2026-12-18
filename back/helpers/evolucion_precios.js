@@ -7,6 +7,12 @@
 // actualizo en un mes, queda fuera de ese mes y del siguiente; acotados para neutralizar errores de carga) y el indice es el
 // producto acumulado con base 100 en el primer mes con datos.
 //
+// Variacion intermensual (variacion_intermensual_pct): MEDIANA (en %) de los cocientes
+// p1/p0 (acotados igual que arriba) de los productos presentes en dos meses consecutivos.
+// A diferencia de la media geometrica del indice, la mediana es robusta a valores extremos
+// y refleja la variacion tipica de un producto de un mes al siguiente. Es 0 si no hay mes
+// anterior comparable.
+//
 // No bloquea el servidor: cada mes es una consulta agrupada a la base y entre meses se
 // cede el event loop. El progreso se persiste en evolucion_precios_job.
 const RATIO_MIN = 0.5
@@ -79,6 +85,7 @@ async function ejecutar(job_id) {
       const { mapa: actual, registros } = await promedios_mes(periodo)
       let comparados = 0
       let variacion = 0
+      let intermensual = 0
       if (actual.size < MIN_PRODUCTOS) {
         // Mes sin muestra suficiente: no se grafica y se corta el encadenado (el mes
         // siguiente no se compara contra un mes anterior no consecutivo)
@@ -96,22 +103,28 @@ async function ejecutar(job_id) {
       }
       if (anterior) {
         let suma_log = 0
+        const ratios = []
         for (const [id, p1] of actual) {
           const p0 = anterior.get(id)
           if (!p0) continue
           const r = Math.min(RATIO_MAX, Math.max(RATIO_MIN, p1 / p0))
           suma_log += Math.log(r)
+          ratios.push(r)
           comparados++
         }
         if (comparados > 0) {
           variacion = (Math.exp(suma_log / comparados) - 1) * 100
           indice = indice * (1 + variacion / 100)
+          ratios.sort((a, b) => a - b)
+          const m = ratios.length >> 1
+          const mediana = ratios.length % 2 ? ratios[m] : (ratios[m - 1] + ratios[m]) / 2
+          intermensual = (mediana - 1) * 100
         }
       }
       {
         await knex('evolucion_precios_punto').insert({
           job_id, periodo, productos_comparados: comparados, productos_periodo: actual.size,
-          variacion_pct: variacion, indice, registros, valido: true,
+          variacion_pct: variacion, variacion_intermensual_pct: intermensual, indice, registros, valido: true,
         })
         anterior = actual
       }
