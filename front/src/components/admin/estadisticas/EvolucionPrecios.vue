@@ -28,18 +28,27 @@
         <div v-if="ultimo" class="col-6 col-md-3"><StatCard label="Último mes" :value="ultimo.variacion_pct.toFixed(2) + '%'" /></div>
         <div class="col-6 col-md-3"><StatCard label="Períodos" :value="String(puntos.length)" /></div>
       </div>
-      <h6 class="mt-2">Índice de precios</h6>
-      <Chart type="line" :data="chartData" :options="chartOptions" height="320px" />
-      <h6 class="mt-4">Registros de precios por mes</h6>
-      <Chart type="line" :data="registrosData" :options="registrosOptions" height="260px" />
-      <h6 class="mt-4">Variación intermensual</h6>
-      <Chart type="bar" :data="intermensualData" :options="intermensualOptions" height="260px" />
-      <p class="small text-muted mt-2">
-        Variación intermensual: mediana de la variación porcentual de precio (p1/p0, acotada entre ×0,5 y ×2) de los productos presentes en dos meses consecutivos. Verde = suba, rojo = baja. Los meses sin muestra suficiente no se grafican.
-      </p>
-      <p class="small text-muted mt-2">
-        Índice encadenado mensual: media geométrica de la variación de precio promedio de los productos presentes en meses consecutivos (variaciones extremas acotadas entre ×0,5 y ×2). Solo cuentan los meses con precios de al menos 10.000 productos, y un producto que no se actualizó en un mes queda fuera de ese mes y del siguiente. Base 100 = {{ puntos[0].periodo }}.
-      </p>
+      <GraficoPublicable
+        titulo="Índice de precios (base 100)"
+        :subtitulo="rangoPeriodos"
+        :metodologia="metodologiaIndice"
+        type="line" :data="chartData" :options="chartOptions" height="320px"
+        nombre-archivo="evolucion-precios-indice"
+      />
+      <GraficoPublicable
+        titulo="Registros de precios por mes"
+        :subtitulo="rangoPeriodos"
+        :metodologia="metodologiaRegistros"
+        type="line" :data="registrosData" :options="registrosOptions" height="260px"
+        nombre-archivo="evolucion-precios-registros"
+      />
+      <GraficoPublicable
+        titulo="Variación intermensual (%)"
+        :subtitulo="rangoPeriodos"
+        :metodologia="metodologiaIntermensual"
+        type="bar" :data="intermensualData" :options="intermensualOptions" height="260px"
+        nombre-archivo="evolucion-precios-variacion-intermensual"
+      />
     </template>
   </AbmShell>
 </template>
@@ -48,6 +57,7 @@
   import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import Chart from '@/components/ui/Chart.vue'
+  import GraficoPublicable from '@/components/ui/GraficoPublicable.vue'
   import { iniciar, cancelar, estado, resultado } from '@/api/admin/estadisticasEvolucion'
   import { AppStore } from '@/stores/app'
 
@@ -68,6 +78,26 @@
   const validos = computed(() => puntos.value.filter(p => p.valido))
   const ultimo = computed(() => validos.value[validos.value.length - 1])
   const acumulada = computed(() => (ultimo.value.indice - 100).toFixed(1))
+
+  const rangoPeriodos = computed(() => {
+    if (!validos.value.length) return ''
+    const primero = validos.value[0].periodo
+    const u = validos.value[validos.value.length - 1].periodo
+    return primero === u ? primero : `${primero} a ${u}`
+  })
+
+  // Metodologia al pie de cada grafico (se exporta junto con la imagen)
+  const metodologiaIndice = computed(() => {
+    const base = puntos.value[0]?.periodo
+    return `índice encadenado mensual. Para cada mes se calcula el precio promedio por producto (todos los locales). ` +
+      `Para los productos con precio en dos meses consecutivos se toma el cociente de precios; la variación mensual es la media geométrica ` +
+      `de esos cocientes, acotados entre ×0,5 y ×2 para neutralizar errores de carga. El índice acumula esas variaciones con base 100 = ${base}. ` +
+      `Solo cuentan los meses con precios de al menos 10.000 productos, y un producto que no se actualizó en un mes queda fuera de ese mes y del siguiente.`
+  })
+  const metodologiaRegistros = 'cantidad de registros de precio cargados en cada mes (precios mayores a cero), sumados en todos los locales y productos. ' +
+    'Incluye también los meses sin muestra suficiente para índice, así se ve la cobertura de los datos.'
+  const metodologiaIntermensual = 'mediana de la variación porcentual de precio (p1/p0, acotada entre ×0,5 y ×2) de los productos presentes en dos meses consecutivos. ' +
+    'Verde = suba, rojo = baja. Los meses sin muestra suficiente no se grafican. A diferencia de la media geométrica del índice, la mediana no se ve afectada por valores extremos.'
 
   const chartData = computed(() => ({
     labels: validos.value.map(p => p.periodo),
