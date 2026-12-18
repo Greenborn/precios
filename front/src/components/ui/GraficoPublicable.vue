@@ -5,8 +5,8 @@
         <h6 class="mb-0">{{ titulo }}</h6>
         <div v-if="subtitulo" class="small text-muted">{{ subtitulo }}</div>
       </div>
-      <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" :disabled="exportando" @click="exportar">
-        <i class="bi bi-download"></i> {{ exportando ? 'Exportando…' : 'PNG 1980×1980' }}
+      <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @click="abrirExportar">
+        <i class="bi bi-download"></i> PNG 1980×1980
       </button>
     </header>
     <div class="px-3 pt-2">
@@ -15,13 +15,18 @@
     <figcaption class="small text-muted px-3 pb-3 pt-2 mt-2 border-top">
       <b>Metodología:</b> {{ metodologia }}
     </figcaption>
+    <ExportarGraficoModal
+      v-model:visible="exportarVisible"
+      :params="exportParams"
+      :nombre-archivo="nombreArchivo"
+    />
   </figure>
 </template>
 
 <script setup>
-  import { ref } from 'vue'
+  import { ref, computed } from 'vue'
   import Chart from '@/components/ui/Chart.vue'
-  import { exportarGraficoPublicable } from '@/utils/exportarGraficoPublicable'
+  import ExportarGraficoModal from '@/components/ui/ExportarGraficoModal.vue'
 
   const props = defineProps({
     titulo: { type: String, required: true },
@@ -34,22 +39,18 @@
     nombreArchivo: { type: String, default: 'grafico' },
   })
 
-  const exportando = ref(false)
+  const exportarVisible = ref(false)
 
-  async function exportar() {
-    exportando.value = true
-    try {
-      await exportarGraficoPublicable({
-        titulo: props.titulo,
-        subtitulo: props.subtitulo,
-        metodologia: `Metodología: ${props.metodologia}`,
-        type: props.type,
-        data: props.data,
-        options: props.options,
-        nombreArchivo: props.nombreArchivo,
-      })
-    } finally {
-      exportando.value = false
-    }
+  const exportParams = computed(() => ({
+    titulo: props.titulo,
+    subtitulo: props.subtitulo,
+    metodologia: `Metodología: ${props.metodologia}`,
+    type: props.type,
+    data: props.data,
+    options: props.options,
+  }))
+
+  function abrirExportar() {
+    exportarVisible.value = true
   }
 </script>

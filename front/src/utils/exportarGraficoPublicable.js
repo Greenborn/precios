@@ -7,10 +7,18 @@ import { applyChartDefaults, themeData } from '@/utils/chartTheme'
 export const EXPORT_SIZE = 1980
 const MARGIN = 60
 const CHART_W = EXPORT_SIZE - MARGIN * 2
-const CHART_H = 1240
+const CHART_H_MAX = 1240
 const DPR = 2
 const FONT_FAMILY = '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
-const EXPORT_FONT_SIZE = 24 // el grafico de pantalla usa 12px; aca se escala para la imagen final
+
+// Tamanios de letra (px en la imagen final). "grafico" escala la fuente interna de Chart.js.
+export const TAMANIOS_DEFAULT = Object.freeze({ titulo: 60, subtitulo: 34, pie: 26, grafico: 24 })
+export const TAMANIOS_LIMITES = Object.freeze({
+  titulo: [36, 90],
+  subtitulo: [20, 50],
+  pie: [16, 40],
+  grafico: [12, 40],
+})
 
 let chartJsPromise = null
 function loadChartJS() {
@@ -21,6 +29,18 @@ function loadChartJS() {
     })
   }
   return chartJsPromise
+}
+
+function normalizarTamanios(tamanios = {}) {
+  const out = { ...TAMANIOS_DEFAULT }
+  for (const k of Object.keys(out)) {
+    const v = Number(tamanios[k])
+    if (Number.isFinite(v) && v > 0) {
+      const [min, max] = TAMANIOS_LIMITES[k]
+      out[k] = Math.min(max, Math.max(min, v))
+    }
+  }
+  return out
 }
 
 // Parte un texto en lineas que entren en maxWidth con el contexto y la fuente ya configurados
@@ -43,16 +63,29 @@ function envolver(ctx, texto, maxWidth) {
   return lineas
 }
 
-function dibujarGrafico(Chart, { type, data, options }) {
+// Envuelve y limita a maxLineas; si sobra texto, la ultima linea se corta con "…"
+function ajustarLineas(ctx, texto, maxWidth, maxLineas) {
+  const lineas = envolver(ctx, texto, maxWidth)
+  if (lineas.length <= maxLineas) return lineas
+  const cortadas = lineas.slice(0, maxLineas)
+  let ultima = cortadas[maxLineas - 1]
+  while (ultima.length > 1 && ctx.measureText(`${ultima}…`).width > maxWidth) {
+    ultima = ultima.slice(0, -1).trimEnd()
+  }
+  cortadas[maxLineas - 1] = `${ultima}…`
+  return cortadas
+}
+
+function dibujarGrafico(Chart, { type, data, options, fuente, alto }) {
   const host = document.createElement('div')
-  host.style.cssText = `position:fixed;left:-100000px;top:0;width:${CHART_W}px;height:${CHART_H}px;`
+  host.style.cssText = `position:fixed;left:-100000px;top:0;width:${CHART_W}px;height:${alto}px;`
   const canvas = document.createElement('canvas')
   host.appendChild(canvas)
   document.body.appendChild(host)
 
   const defaults = Chart.defaults.font
   const tamanioOriginal = defaults.size
-  defaults.size = EXPORT_FONT_SIZE
+  defaults.size = fuente
   let chart = null
   try {
     chart = new Chart(canvas, {
@@ -79,9 +112,10 @@ function dibujarGrafico(Chart, { type, data, options }) {
   }
 }
 
-export async function exportarGraficoPublicable({ titulo, subtitulo = '', metodologia, type, data, options = {}, nombreArchivo = 'grafico' }) {
+// Devuelve el canvas final 1980x1980 (sin descargarlo)
+export async function renderizarGraficoPublicable({ titulo, subtitulo = '', metodologia, type, data, options = {}, tamanios }) {
   const Chart = await loadChartJS()
-  const grafico = dibujarGrafico(Chart, { type, data, options })
+  const t = normalizarTamanios(tamanios)
 
   const canvas = document.createElement('canvas')
   canvas.width = EXPORT_SIZE
@@ -92,25 +126,38 @@ export async function exportarGraficoPublicable({ titulo, subtitulo = '', metodo
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
 
-  // Titulo y subtitulo
+  // Titulo (hasta 2 lineas) y subtitulo (1 linea)
   let y = MARGIN
   ctx.fillStyle = '#0f172a'
-  ctx.font = `700 60px ${FONT_FAMILY}`
-  ctx.fillText(titulo, MARGIN, y, CHART_W)
-  y += 76
+  ctx.font = `700 ${t.titulo}px ${FONT_FAMILY}`
+  const lineasTitulo = ajustarLineas(ctx, titulo, CHART_W, 2)
+  const lhTitulo = Math.round(t.titulo * 1.25)
+  lineasTitulo.forEach((l, i) => ctx.fillText(l, MARGIN, y + i * lhTitulo, CHART_W))
+  y += lineasTitulo.length * lhTitulo + 16
+
   if (subtitulo) {
     ctx.fillStyle = '#475569'
-    ctx.font = `400 34px ${FONT_FAMILY}`
-    ctx.fillText(subtitulo, MARGIN, y, CHART_W)
-    y += 52
+    ctx.font = `400 ${t.subtitulo}px ${FONT_FAMILY}`
+    const lineasSub = ajustarLineas(ctx, subtitulo, CHART_W, 2)
+    const lhSub = Math.round(t.subtitulo * 1.35)
+    lineasSub.forEach((l, i) => ctx.fillText(l, MARGIN, y + i * lhSub, CHART_W))
+    y += lineasSub.length * lhSub + 12
   }
 
-  // Grafico
-  const chartY = y + 24
-  ctx.drawImage(grafico, MARGIN, chartY, CHART_W, CHART_H)
+  // Pie de pagina: se calcula primero para saber cuanto espacio deja al grafico
+  ctx.font = `400 ${t.pie}px ${FONT_FAMILY}`
+  const lineaPie = Math.round(t.pie * 1.4)
+  const PIE_PAD = 24
+  const pieLineas = ajustarLineas(ctx, metodologia, CHART_W, 6)
+  const pieAlto = PIE_PAD + pieLineas.length * lineaPie
 
-  // Pie de pagina con la metodologia
-  const pieY = chartY + CHART_H + 30
+  const chartY = y + 24
+  const chartH = Math.max(300, Math.min(CHART_H_MAX, EXPORT_SIZE - MARGIN - pieAlto - 30 - chartY))
+
+  const grafico = dibujarGrafico(Chart, { type, data, options, fuente: t.grafico, alto: chartH })
+  ctx.drawImage(grafico, MARGIN, chartY, CHART_W, chartH)
+
+  const pieY = chartY + chartH + 30
   ctx.strokeStyle = '#cbd5e1'
   ctx.lineWidth = 2
   ctx.beginPath()
@@ -119,13 +166,21 @@ export async function exportarGraficoPublicable({ titulo, subtitulo = '', metodo
   ctx.stroke()
 
   ctx.fillStyle = '#475569'
-  ctx.font = `400 26px ${FONT_FAMILY}`
-  const lineas = envolver(ctx, metodologia, CHART_W)
-  const lineaH = 36
-  const maxLineas = Math.floor((EXPORT_SIZE - MARGIN - (pieY + 24)) / lineaH)
-  lineas.slice(0, maxLineas).forEach((l, i) => ctx.fillText(l, MARGIN, pieY + 24 + i * lineaH, CHART_W))
+  ctx.font = `400 ${t.pie}px ${FONT_FAMILY}`
+  const maxLineasPie = Math.max(1, Math.floor((EXPORT_SIZE - MARGIN - (pieY + PIE_PAD)) / lineaPie))
+  const lineasFinales = pieLineas.length > maxLineasPie
+    ? ajustarLineas(ctx, metodologia, CHART_W, maxLineasPie)
+    : pieLineas
+  lineasFinales.forEach((l, i) => ctx.fillText(l, MARGIN, pieY + PIE_PAD + i * lineaPie, CHART_W))
 
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+  return canvas
+}
+
+export function canvasABlob(canvas) {
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+}
+
+export function descargarBlob(blob, nombreArchivo = 'grafico') {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -134,4 +189,10 @@ export async function exportarGraficoPublicable({ titulo, subtitulo = '', metodo
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function exportarGraficoPublicable({ nombreArchivo = 'grafico', ...params }) {
+  const canvas = await renderizarGraficoPublicable(params)
+  const blob = await canvasABlob(canvas)
+  descargarBlob(blob, nombreArchivo)
 }
