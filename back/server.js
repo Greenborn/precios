@@ -227,6 +227,9 @@ async function base_de_datos_iniciada(){
     console.error('[seed_rbac] Error al ejecutar seed:', err)
   }
 
+  // Jobs de estadisticas que quedaron a medias por un reinicio
+  try { await require('./helpers/evolucion_precios').marcar_interrumpidos() } catch (err) { console.error('[evolucion_precios]', err.message) }
+
   let app_API = require('express')();
   let server_API = require('http').Server(app_API);
 
