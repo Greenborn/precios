@@ -287,6 +287,14 @@ async function base_de_datos_iniciada(){
   server_API.listen(process.env.service_port_api)
   console.log('Servidor escuchando en: ',process.env.service_port_api)
 
+  // Aviso al SGI de inicio del servicio (no bloqueante: no retrasa el arranque)
+  Promise.resolve()
+    .then(() => eventos_sgi.evento('inicio_servicio', 'Servicio iniciado', {
+      puerto: process.env.service_port_api,
+      version: require('./package.json').version
+    }))
+    .catch(() => {})
+
   // Inicializar diccionarios y estructuras de datos
   await regenerar_diccionarios()
 
