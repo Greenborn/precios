@@ -1,8 +1,9 @@
-// Integración con el servicio SSO de Greenborn (inicio de sesión con Google).
-// La aplicación queda registrada en el SSO central con app_id "precios".
-// Flujo: el frontend redirige a {SSO}/auth/google, recibe un token temporal,
-// lo canjea por un bearer token y el backend lo verifica contra {SSO}/auth/verify
-// para luego emitir el JWT local (firmar_token) que consume el middleware RBAC.
+// Autenticación de la aplicación con el paquete @greenborn/express-greenborn-sso-back.
+// - Login con Google: el paquete valida el bearer token SSO contra {SSO}/auth/verify
+//   (con unique_id) en cada request y sincroniza el usuario local (createUserFromSso).
+// - Login local: POST /admin/user/login (localLogin) valida email + contraseña contra
+//   la columna usuarios.pass (bcrypt) y emite un token guardado en user_tokens.
+// Roles y permisos: esquema RBAC (roles, usuarios_roles, roles_permisos, permisos, ...).
 const { createSsoAuth } = require('@greenborn/express-greenborn-sso-back')
 const bcrypt = require('bcrypt')
 const { randomBytes } = require('crypto')
@@ -83,21 +84,41 @@ async function createUserFromSso(ssoUser, ctx) {
   return knex('usuarios').where({ id }).first()
 }
 
+// Login local: el usuario es el email; la contraseña se verifica contra usuarios.pass (bcrypt)
+async function verificar_login_local(email, password, ctx) {
+  if (!email || !password) return null
+  const usuario = await ctx.knex('usuarios').where({ email: String(email) }).first()
+  if (!usuario || !usuario.pass) return null
+  const valida = await bcrypt.compare(String(password), usuario.pass)
+  return valida ? usuario : null
+}
+
+// Alertas de login inválido hacia SGI (SSO_LOGIN_ALERTS_ENABLED / SGI_ALERTS_*). Desactivadas si no hay variables.
+const { normalizeLoginAlertsConfig } = require('@greenborn/express-greenborn-sso-back')
+
 const sso = createSsoAuth({
   knex: global.knex,
   ssoBaseUrl,
-  // Tablas RBAC: usuarios_roles/roles_permisos/roles/permisos coinciden con los
-  // defaults de la librería; solo cambia la tabla de usuarios.
-  tables: { user: 'usuarios' },
+  tables: {
+    user: 'usuarios',
+    userPkField: 'id',
+    usernameField: 'email',
+    userTokens: 'user_tokens',
+  },
   rbac: true,
   adminRoles: ['administrador'],
   createUserFromSso,
+  localLogin: {
+    endpoint: '/login',
+    passwordField: 'pass',
+    tokenTtlMs: 8 * 60 * 60 * 1000,
+    handler: verificar_login_local,
+  },
+  // El hash de la contraseña nunca sale en las respuestas del paquete
+  sensitiveFields: ['password_hash', 'pass', 'access_token', 'password_reset_token', 'sign_up_verif_code', 'sign_up_verif_token', 'updated_at'],
+  loginAlerts: normalizeLoginAlertsConfig(),
   logger: { error: console.error, warn: console.warn, log: console.log },
 })
-
-// Alertas de login inválido hacia SGI (SSO_LOGIN_ALERTS_ENABLED / SGI_ALERTS_*). Desactivadas si no hay variables.
-const { createLoginAlerter, normalizeLoginAlertsConfig } = require('@greenborn/express-greenborn-sso-back')
-sso.loginAlerter = createLoginAlerter(normalizeLoginAlertsConfig(), { logger: { error: console.error } })
 
 module.exports = sso
 module.exports.ssoBaseUrl = ssoBaseUrl

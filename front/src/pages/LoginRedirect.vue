@@ -31,9 +31,9 @@ import { useRoute, useRouter } from 'vue-router'
 import Spinner   from '../components/layout/Spinner.vue'
 
 import { AppStore } from "../stores/app"
-import { ssoLogin } from '../api/admin/userAdmin'
+import { info } from '../api/admin/userAdmin'
 import { setUserInfo } from '../utils/auth'
-import { getUniqueId, canjear_token_temporal, getRedirectAfterLogin, limpiarRedirectAfterLogin } from '../utils/sso'
+import { sso, getRedirectAfterLogin, limpiarRedirectAfterLogin } from '../utils/sso'
 
 const route = useRoute()
 const router = useRouter()
@@ -50,25 +50,25 @@ async function procesar_callback() {
   const unique_id = route.query.unique_id
 
   if (!token || !unique_id) return fallo('No se recibieron credenciales del SSO')
-  if (getUniqueId() !== unique_id) return fallo('La sesión del navegador no coincide con la del SSO')
-
   try {
-    const sso_data = await canjear_token_temporal(token)
-
-    const login_req = await ssoLogin({ token: sso_data.bearer_token, unique_id })
-    if (login_req.stat) {
-      setUserInfo('admin', storeApp, login_req.data.u_data, router, login_req.data.token)
-      storeApp.loading = false
-      // Un usuario recién registrado va directo a su configuración
-      // Si no, volver a la ruta original (p.ej. /carga_precio) guardada antes del SSO
-      const destino = login_req.data.es_nuevo
-        ? '/mi-configuracion'
-        : route.query.redirect || getRedirectAfterLogin() || '/admin/dashboard'
-      limpiarRedirectAfterLogin()
-      router.replace(destino)
-      return
+    // Canjea el token temporal por el bearer token (paquete) y consulta si el usuario existe localmente
+    const resultado = await sso.handleCallback(token, unique_id)
+    // Usuario nuevo: /user/me con el token SSO lo da de alta (createUserFromSso en el backend)
+    if (!resultado.exists) {
+      const me = await sso.fetchMe()
+      if (!me.authenticated) throw new Error(me.error || 'No se pudo crear el usuario')
     }
-    fallo(login_req.text || 'No se pudo iniciar sesión')
+    const perfil = await info()
+    if (!perfil?.stat) throw new Error(perfil?.text || 'No se pudo cargar el perfil')
+    setUserInfo('admin', storeApp, perfil.data, router, sso.getToken())
+    storeApp.loading = false
+    // Un usuario recién registrado va directo a su configuración
+    // Si no, volver a la ruta original (p.ej. /carga_precio) guardada antes del SSO
+    const destino = !resultado.exists
+      ? '/mi-configuracion'
+      : route.query.redirect || getRedirectAfterLogin() || '/admin/dashboard'
+    limpiarRedirectAfterLogin()
+    router.replace(destino)
   } catch (error) {
     fallo(error?.message || 'Error al validar la sesión SSO')
   }

@@ -1,30 +1,33 @@
-import Cookies from 'js-cookie'
 import { markRaw } from 'vue'
 import Layout from '../components/layout/Layout.vue'
 import { routes as rutas_iniciales, router } from "../router";
 
 import { info as infoAdmins, logout as logoutAdmins } from '../api/admin/userAdmin'
-import { datos_logout_sso, limpiar_sso } from '../utils/sso'
+import { sso, SSO_TOKEN_KEY } from '../utils/sso'
 
 import { referencias_componentes } from '../components/referencias_importables'
 
 const tiposUsuario = {
   'admin':{
     api_get_info: ()=>{ return infoAdmins() },
-    api_logout:()=>{  return logoutAdmins( datos_logout_sso() ) }
+    // Primero se revoca el token local en el backend; luego el paquete cierra la sesión SSO (si la hay)
+    api_logout:  async ()=>{
+      const rpt = await logoutAdmins()
+      await sso.logout()
+      return rpt
+    }
   },
 }
 
-const TokenKey = 'token_agc'
-
+// Token de sesión: lo guarda el paquete SSO (localStorage, clave SSO_TOKEN_KEY)
 export function getToken() {
-  return Cookies.get(TokenKey)
+  return sso.getToken()
 }
 
-export function setToken(token) {
-  // Sin token (logout / sesión inválida) se borra la cookie: Cookies.set(k, null) guardaría "null" (truthy)
-  if (!token) return Cookies.remove(TokenKey)
-  return Cookies.set(TokenKey, token)
+export function setToken( token ) {
+  // Sin token (logout / sesión inválida) se limpia la sesión del paquete
+  if (!token) return sso.clearSession()
+  localStorage.setItem(SSO_TOKEN_KEY, token)
 }
 
 async function do_logout( storeApp, router ){
@@ -32,7 +35,7 @@ async function do_logout( storeApp, router ){
   let logout_rpt = await tiposUsuario[ tipo ].api_logout()
 
   if (logout_rpt) {
-    limpiar_sso()
+    sso.clearSession()
     setUserInfo( 'admin', storeApp, undefined, router, null)
     router.replace({ path: '/' })
   } else {

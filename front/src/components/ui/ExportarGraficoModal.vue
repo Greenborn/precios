@@ -8,6 +8,28 @@
         </div>
       </div>
       <div class="col-lg-4">
+        <div class="mb-3">
+          <label for="export-metodologia" class="form-label small mb-1 d-flex justify-content-between">
+            <span>Texto de metodología</span>
+            <span class="text-muted">{{ textoMetodologia.length }} caracteres</span>
+          </label>
+          <textarea
+            id="export-metodologia"
+            v-model="textoMetodologia"
+            class="form-control form-control-sm"
+            rows="5"
+          ></textarea>
+          <div v-if="textoVacio" class="small text-warning mt-1">
+            El texto está vacío: se usará el texto original.
+          </div>
+          <div v-if="pieTruncado" class="small text-danger mt-1">
+            El texto no entra completo en el pie de la imagen y se corta con «…».
+            Acortalo o reducí el tamaño del pie.
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-2" @click="restablecerTexto">
+            Restablecer texto
+          </button>
+        </div>
         <div v-for="campo in campos" :key="campo.key" class="mb-3">
           <label :for="'tam-' + campo.key" class="form-label small mb-1 d-flex justify-content-between">
             <span>{{ campo.label }}</span>
@@ -45,6 +67,11 @@
     TAMANIOS_DEFAULT,
     TAMANIOS_LIMITES,
   } from '@/utils/exportarGraficoPublicable'
+  import { leerPreferencia, guardarPreferencia } from '@/api/admin/preferencias'
+
+  // Preferencia del usuario logueado con los tamaños de exportación (el texto de metodología no se guarda)
+  const CLAVE_PREFERENCIA = 'exportacion_grafico'
+  const DEMORA_GUARDADO = 800
 
   const props = defineProps({
     visible: { type: Boolean, default: false },
@@ -55,6 +82,9 @@
   const emit = defineEmits(['update:visible'])
 
   const LIMITES = TAMANIOS_LIMITES
+  // Prefijo que se antepone al texto de metodologia en el pie de la imagen
+  const PREFIJO_METODOLOGIA = 'Metodología: '
+
   const campos = [
     { key: 'titulo', label: 'Título' },
     { key: 'subtitulo', label: 'Subtítulo' },
@@ -68,12 +98,57 @@
   })
 
   const tamanios = reactive({ ...TAMANIOS_DEFAULT })
+  // Texto editable solo para esta descarga: se precarga al abrir y no sale de este componente
+  const textoMetodologia = ref(props.params.metodologia || '')
+  const textoVacio = computed(() => textoMetodologia.value.trim() === '')
+  const pieTruncado = ref(false)
   const blob = ref(null)
   const previewUrl = ref('')
   const generando = ref(false)
   const error = ref('')
   let debounceId = null
+  let guardadoId = null
   let generacionId = 0
+  // Ultimo valor de tamaños cargado o guardado: evita guardar cuando solo se precargó
+  let ultimoGuardado = JSON.stringify(TAMANIOS_DEFAULT)
+
+  function aplicarTamanios(origen) {
+    const nuevos = { ...TAMANIOS_DEFAULT }
+    for (const k of Object.keys(nuevos)) {
+      const v = Number(origen?.[k])
+      if (Number.isInteger(v) && v >= LIMITES[k][0] && v <= LIMITES[k][1]) nuevos[k] = v
+    }
+    Object.assign(tamanios, nuevos)
+    return nuevos
+  }
+
+  async function cargarPreferencia() {
+    try {
+      const r = await leerPreferencia(CLAVE_PREFERENCIA)
+      const aplicados = aplicarTamanios(r?.stat ? r.data : null)
+      ultimoGuardado = JSON.stringify(aplicados)
+    } catch (e) {
+      aplicarTamanios(null)
+      ultimoGuardado = JSON.stringify(TAMANIOS_DEFAULT)
+      console.error(e)
+    }
+  }
+
+  function programarGuardado() {
+    clearTimeout(guardadoId)
+    guardadoId = setTimeout(guardarTamanios, DEMORA_GUARDADO)
+  }
+
+  async function guardarTamanios() {
+    const actual = JSON.stringify({ ...tamanios })
+    if (actual === ultimoGuardado) return
+    try {
+      const r = await guardarPreferencia(CLAVE_PREFERENCIA, { ...tamanios })
+      if (r?.stat) ultimoGuardado = actual
+    } catch (e) {
+      console.error(e)
+    }
+  }
 
   function revocarPreview() {
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
@@ -85,10 +160,16 @@
     generando.value = true
     error.value = ''
     try {
-      const canvas = await renderizarGraficoPublicable({ ...props.params, tamanios: { ...tamanios } })
+      const texto = textoVacio.value ? (props.params.metodologia || '') : textoMetodologia.value.trim()
+      const { canvas, pie } = await renderizarGraficoPublicable({
+        ...props.params,
+        metodologia: texto ? `${PREFIJO_METODOLOGIA}${texto}` : '',
+        tamanios: { ...tamanios },
+      })
       const nuevoBlob = await canvasABlob(canvas)
       if (id !== generacionId) return // hay una generacion mas nueva en curso
       revocarPreview()
+      pieTruncado.value = pie.truncado
       blob.value = nuevoBlob
       previewUrl.value = URL.createObjectURL(nuevoBlob)
     } catch (e) {
@@ -104,11 +185,18 @@
     debounceId = setTimeout(generar, demora)
   }
 
-  watch(tamanios, () => { if (props.visible) programarGeneracion() }, { deep: true })
+  watch(tamanios, () => {
+    if (!props.visible) return
+    programarGeneracion()
+    programarGuardado()
+  }, { deep: true })
+  watch(textoMetodologia, () => { if (props.visible) programarGeneracion() })
 
   watch(() => props.visible, v => {
     if (v) {
+      textoMetodologia.value = props.params.metodologia || ''
       programarGeneracion(0)
+      cargarPreferencia()
     } else {
       limpiar()
     }
@@ -118,12 +206,17 @@
     Object.assign(tamanios, TAMANIOS_DEFAULT)
   }
 
+  function restablecerTexto() {
+    textoMetodologia.value = props.params.metodologia || ''
+  }
+
   function limpiar() {
     clearTimeout(debounceId)
     generacionId++
     revocarPreview()
     blob.value = null
     generando.value = false
+    pieTruncado.value = false
   }
 
   function descargar() {
@@ -135,7 +228,11 @@
     abierto.value = false
   }
 
-  onBeforeUnmount(limpiar)
+  onBeforeUnmount(() => {
+    // Si hay un cambio pendiente de guardar, se envía antes de desmontar
+    if (guardadoId) { clearTimeout(guardadoId); guardarTamanios() }
+    limpiar()
+  })
 </script>
 
 <style scoped>

@@ -76,9 +76,9 @@ import { ref } from 'vue';
 import Spinner   from '../components/layout/Spinner.vue'
 
 import { AppStore } from "../stores/app";
-import { login } from '../api/admin/userAdmin'
+import { info } from '../api/admin/userAdmin'
 import { setUserInfo } from '../utils/auth'
-import { iniciar_sso, setRedirectAfterLogin } from '../utils/sso'
+import { sso, setRedirectAfterLogin } from '../utils/sso'
 
 const storeApp = AppStore();
 
@@ -111,21 +111,25 @@ function destino_post_login(){
 // por eso el destino se guarda en localStorage antes de redirigir
 function iniciar_sso_destino(){
   setRedirectAfterLogin(route.query.redirect)
-  iniciar_sso()
+  sso.login()
 }
 
 async function do_login() {
   if (!validar()) return
   storeApp.loading = true
   error_login.value = ''
-  let login_req = await login(login_data.value)
-  if (login_req.stat) {
-    storeApp.loading = false
-    setUserInfo( 'admin', storeApp, login_req.data.u_data, router, login_req.data.token)
+  try {
+    // El paquete guarda el token; username = email en el backend (localLogin)
+    await sso.loginLocal(login_data.value.email.trim(), login_data.value.password)
+    const perfil = await info()
+    if (!perfil?.stat) throw new Error(perfil?.text || 'No se pudo cargar el perfil')
+    setUserInfo( 'admin', storeApp, perfil.data, router, sso.getToken())
     router.replace(destino_post_login())
-  } else {
+  } catch (e) {
+    sso.clearSession()
+    error_login.value = e?.status === 429 ? 'Demasiados intentos fallidos. Intentá más tarde.' : (e?.message || 'Email o contraseña incorrectos')
+  } finally {
     storeApp.loading = false
-    error_login.value = login_req?.text || login_req?.msg || 'Email o contraseña incorrectos'
   }
 }
 </script>

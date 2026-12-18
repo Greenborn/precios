@@ -34,6 +34,7 @@
         :metodologia="metodologiaIndice"
         type="line" :data="chartData" :options="chartOptions" height="320px"
         nombre-archivo="evolucion-precios-indice"
+        :tabla="tablaIndice"
       />
       <GraficoPublicable
         titulo="Registros de precios por mes"
@@ -41,6 +42,7 @@
         :metodologia="metodologiaRegistros"
         type="line" :data="registrosData" :options="registrosOptions" height="260px"
         nombre-archivo="evolucion-precios-registros"
+        :tabla="tablaRegistros"
       />
       <GraficoPublicable
         titulo="Variación intermensual (%)"
@@ -48,6 +50,7 @@
         :metodologia="metodologiaIntermensual"
         type="bar" :data="intermensualData" :options="intermensualOptions" height="260px"
         nombre-archivo="evolucion-precios-variacion-intermensual"
+        :tabla="tablaIntermensual"
       />
       <p class="small text-muted">Doble click sobre una barra para ver la evolución diaria de ese mes.</p>
       <DetalleDiario v-model:visible="detalle.visible" :periodo="detalle.periodo" />
@@ -159,6 +162,19 @@
   }
   // Sin animacion: los graficos se redibujan en cada avance del progreso
   const registrosOptions = { animation: false }
+  // Tablas CSV: usan los mismos computed y redondeos que los graficos
+  const tablaIndice = computed(() => ({
+    encabezados: ['Periodo', 'Índice (base 100)', 'Variación mensual (%)', 'Productos comparados', 'Productos del período'],
+    filas: validos.value.map(p => [p.periodo, p.indice.toFixed(2), p.variacion_pct.toFixed(2), p.productos_comparados, p.productos_periodo]),
+  }))
+  const tablaRegistros = computed(() => ({
+    encabezados: ['Periodo', 'Registros', 'Válido'],
+    filas: puntos.value.map(p => [p.periodo, p.registros, p.valido ? 'sí' : 'no']),
+  }))
+  const tablaIntermensual = computed(() => ({
+    encabezados: ['Mes acumulado', 'Variación intermensual (%)', 'Productos comparados'],
+    filas: intermensualValidos.value.map(p => [periodoAnterior(p.periodo), p.variacion_intermensual_pct.toFixed(2), p.productos_comparados]),
+  }))
   const chartOptions = {
     animation: false,
     plugins: { tooltip: { callbacks: { afterLabel: (c) => {

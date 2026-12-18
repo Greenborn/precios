@@ -112,7 +112,8 @@ function dibujarGrafico(Chart, { type, data, options, fuente, alto }) {
   }
 }
 
-// Devuelve el canvas final 1980x1980 (sin descargarlo)
+// Devuelve { canvas, pie } con el canvas final 1980x1980 (sin descargarlo).
+// pie.truncado indica si el texto de metodologia no entro completo en el pie.
 export async function renderizarGraficoPublicable({ titulo, subtitulo = '', metodologia, type, data, options = {}, tamanios }) {
   const Chart = await loadChartJS()
   const t = normalizarTamanios(tamanios)
@@ -173,7 +174,15 @@ export async function renderizarGraficoPublicable({ titulo, subtitulo = '', meto
     : pieLineas
   lineasFinales.forEach((l, i) => ctx.fillText(l, MARGIN, pieY + PIE_PAD + i * lineaPie, CHART_W))
 
-  return canvas
+  // Lineas totales sin limite (el limite de 6 de ajustarLineas tambien cuenta como truncado)
+  const lineasTotales = envolver(ctx, metodologia, CHART_W).length
+  const pie = {
+    lineasTotales,
+    lineasMostradas: lineasFinales.length,
+    truncado: lineasTotales > lineasFinales.length,
+  }
+
+  return { canvas, pie }
 }
 
 export function canvasABlob(canvas) {
@@ -192,7 +201,7 @@ export function descargarBlob(blob, nombreArchivo = 'grafico') {
 }
 
 export async function exportarGraficoPublicable({ nombreArchivo = 'grafico', ...params }) {
-  const canvas = await renderizarGraficoPublicable(params)
+  const { canvas } = await renderizarGraficoPublicable(params)
   const blob = await canvasABlob(canvas)
   descargarBlob(blob, nombreArchivo)
 }

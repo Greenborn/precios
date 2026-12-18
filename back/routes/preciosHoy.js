@@ -11,14 +11,6 @@ const { dia_desde_hoy, interpretar_fecha } = require('../helpers/fecha_precio')
 var router = express.Router()
 module.exports = router
 
-// Puente de sesion: check_roles (middleware/Admin.js) deja la sesion en request.session,
-// y sso.requirePermission espera req.user.
-router.use(function (req, res, next) {
-  const u = req.session && req.session.u_data ? req.session.u_data : null
-  req.user = u ? { id: u.id } : undefined
-  next()
-})
-
 const PAGINACION = { tamanoDefecto: 25, tamanoMaximo: 500, tamanosPermitidos: [10, 25, 50, 100, 500] }
 
 // Definicion de columnas (forma publica compatible con fields_def del paquete CRUD)

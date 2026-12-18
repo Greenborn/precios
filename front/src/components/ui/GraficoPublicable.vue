@@ -5,9 +5,14 @@
         <h6 class="mb-0">{{ titulo }}</h6>
         <div v-if="subtitulo" class="small text-muted">{{ subtitulo }}</div>
       </div>
-      <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @click="abrirExportar">
-        <i class="bi bi-download"></i> PNG 1980×1980
-      </button>
+      <div class="d-flex gap-2">
+        <button v-if="tabla" type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @click="exportarCsv">
+          <i class="bi bi-filetype-csv"></i> CSV
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @click="abrirExportar">
+          <i class="bi bi-download"></i> PNG 1980×1980
+        </button>
+      </div>
     </header>
     <div class="px-3 pt-2">
       <Chart :type="type" :data="data" :options="options" :height="height" />
@@ -27,6 +32,7 @@
   import { ref, computed } from 'vue'
   import Chart from '@/components/ui/Chart.vue'
   import ExportarGraficoModal from '@/components/ui/ExportarGraficoModal.vue'
+  import { descargarCsv } from '@/utils/exportarCsv'
 
   const props = defineProps({
     titulo: { type: String, required: true },
@@ -37,6 +43,8 @@
     options: { type: Object, default: () => ({}) },
     height: { type: String, default: '320px' },
     nombreArchivo: { type: String, default: 'grafico' },
+    // Datos del grafico para exportar en CSV: { encabezados: string[], filas: Array<Array<string|number>> }
+    tabla: { type: Object, default: null },
   })
 
   const exportarVisible = ref(false)
@@ -44,7 +52,8 @@
   const exportParams = computed(() => ({
     titulo: props.titulo,
     subtitulo: props.subtitulo,
-    metodologia: `Metodología: ${props.metodologia}`,
+    // El prefijo "Metodología: " lo agrega ExportarGraficoModal
+    metodologia: props.metodologia,
     type: props.type,
     data: props.data,
     options: props.options,
@@ -52,5 +61,9 @@
 
   function abrirExportar() {
     exportarVisible.value = true
+  }
+
+  function exportarCsv() {
+    if (props.tabla) descargarCsv(props.tabla, props.nombreArchivo)
   }
 </script>

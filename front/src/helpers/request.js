@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { getToken } from '../utils/auth'
+import { sso } from '../utils/sso'
 
 const create = function( url,  with_credentials=true){
   const service = axios.create({
@@ -13,9 +14,11 @@ const create = function( url,  with_credentials=true){
   service.interceptors.request.use(
   
     config => {
+      // Bearer del paquete SSO; el unique_id lo usa el backend para tokens de Google
       const token = getToken();
       if (token !== null) {
-        config.headers['x-api-key'] = token
+        config.headers['Authorization'] = `Bearer ${token}`
+        config.params = { ...(config.params || {}), unique_id: sso.getUniqueId() }
       }
       return config
     },

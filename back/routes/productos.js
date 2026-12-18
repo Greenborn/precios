@@ -169,7 +169,7 @@ router.put('/cargar_nuevo_precio', async function (req, res) {
         console.log(diccio_limit)
 
         const registro = await registrar_precio_usuario(
-            req.session?.u_data, PROD_ID, BRANCH_ID, validacion.precio, new Date(),
+            req.user, PROD_ID, BRANCH_ID, validacion.precio, new Date(),
             "Precios de la Gente - ingresado por formulario de corrección de precio"
         )
 
@@ -522,7 +522,7 @@ function fila_formulario_vacia(item) {
 // en la base de datos (price/price_today) con el nombre y apellido del autor.
 router.put('/cargar_precios_formulario', async function (req, res) {
     try {
-        const usuario = req.session?.u_data
+        const usuario = req.user
         if (!usuario){
             res.status(200).send({ stat: false, code: "DO_LOGIN", text: "No hay sesion activa" })
             return
@@ -687,7 +687,7 @@ function validar_carga_precios_negocio(body) {
 // Devuelve el detalle por ítem (product_id) para adjuntar fotos y el branch_id usado.
 router.put('/cargar_precios_negocio', async function (req, res) {
     try {
-        const usuario = req.session?.u_data
+        const usuario = req.user
         if (!usuario){
             res.status(200).send({ stat: false, code: "DO_LOGIN", text: "No hay sesion activa" })
             return

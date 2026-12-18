@@ -1,28 +1,6 @@
 import request from '../../helpers/requestAdmin'
 
-export function login(data) {
-  return request({
-    url: '/user/login',
-    method: 'post',
-    data
-  })
-}
-
-export function ssoLogin(data) {
-  return request({
-    url: '/user/sso_login',
-    method: 'post',
-    data
-  })
-}
-
-export function signup(data) {
-  return request({
-    url: '/user/signup',
-    method: 'post',
-    data
-  })
-}
+// Login local: sso.loginLocal() (utils/sso.js). Login Google: sso.login() / sso.handleCallback().
 
 export function info() {
   return request({

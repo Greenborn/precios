@@ -11,7 +11,7 @@ const err = (res, text) => res.status(200).send({ stat: false, text })
 // POST /iniciar - lanza el analisis en segundo plano
 router.post('/iniciar', async (req, res) => {
   try {
-    const r = await evolucion.iniciar(req.session?.u_data?.id)
+    const r = await evolucion.iniciar(req.user?.id)
     if (r.error) return err(res, r.error)
     ok(res, { job_id: r.job_id })
   } catch (e) { err(res, e.message) }

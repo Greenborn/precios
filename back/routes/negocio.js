@@ -8,11 +8,11 @@ const fs = require('fs')
 const path = require('path')
 const { createLocalesRouter } = require('@greenborn/express-greenborn-locales')
 const { createPerfilRouter, createKnexPerfilRepo, normalizarCampos } = require('@greenborn/express-greenborn-perfil')
-const sesion = require('../middleware/SesionUsuario')
+const sesion = require('../sso').authMiddleware
 // Área de negocio: además de la sesión, el usuario debe estar marcado como negocio
 const sesion_negocio = (req, res, next) => sesion(req, res, (err) => {
   if (err) return next(err)
-  if (!req.session?.u_data?.es_negocio) {
+  if (!req.user?.es_negocio) {
     return res.status(403).json({ error: "Tu cuenta no está configurada como negocio", code: "NO_NEGOCIO" })
   }
   next()

@@ -2,13 +2,15 @@
 let express = require('express')
 let _ = require("lodash")
 let router = express.Router()
-const { check_roles } = require("../helpers/authorization")
+const { crear_gate } = require("../helpers/authorization")
 
 module.exports = router
 
+// Gate por ruta (sso.authMiddleware + permisos); `paths` se declara al final del archivo
+let gate = null
 router.use(function (request, response, next) {
   console.log("Precios middleware", request.path)
-  check_roles(request, response, next, paths)
+  gate(request, response, next)
 })
 
 
@@ -48,3 +50,5 @@ var paths = [
   { path: "/productos/cargar_precios_formulario" },
   { path: "/productos/cargar_precios_negocio" },
 ]
+
+gate = crear_gate(paths)

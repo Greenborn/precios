@@ -20,14 +20,6 @@ const { quitar_de_caches, sincronizar_precio_negocio } = require('../controllers
 var router = express.Router()
 module.exports = router
 
-// Puente de sesion: check_roles (middleware/Admin.js) deja la sesion en request.session,
-// y sso.requirePermission espera req.user.
-router.use(function (req, res, next) {
-  const u = req.session && req.session.u_data ? req.session.u_data : null
-  req.user = u ? { id: u.id } : undefined
-  next()
-})
-
 function inicio_de_ayer() {
   const d = new Date()
   d.setHours(0, 0, 0, 0)

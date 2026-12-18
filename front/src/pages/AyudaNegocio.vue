@@ -34,11 +34,11 @@
 <script setup>
     import PublicTopBar from '../components/publico/PublicTopBar.vue';
     import PublicFooter from '../components/publico/PublicFooter.vue';
-    import { iniciar_sso, setRedirectAfterLogin } from '../utils/sso'
+    import { sso, setRedirectAfterLogin } from '../utils/sso'
 
     // El destino se guarda antes de redirigir: el SSO pierde la query al volver
     function ingresarConGoogle(){
       setRedirectAfterLogin('/mi-negocio')
-      iniciar_sso()
+      sso.login()
     }
 </script>

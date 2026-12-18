@@ -13,14 +13,6 @@ const sso = require('../sso')
 var router = express.Router()
 module.exports = router
 
-// Puente de sesion: check_roles (middleware/Admin.js) deja la sesion en request.session,
-// y sso.requirePermission espera req.user (mismo id de usuario).
-router.use(function (req, res, next) {
-  const u = req.session && req.session.u_data ? req.session.u_data : null
-  req.user = u ? { id: u.id } : undefined
-  next()
-})
-
 // Sanitizacion liviana: sin saltos de linea, sin espacios dobles, longitud maxima
 function limpiar_alias(texto) {
   return String(texto ?? '')

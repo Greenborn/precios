@@ -4,6 +4,7 @@
 // - Carga de precios: usa la misma instancia `http` (incluye el token de sesión).
 import axios from 'axios'
 import { getToken, setToken } from '@/utils/auth'
+import { sso } from '@/utils/sso'
 
 export const http = axios.create({
   baseURL: import.meta.env.VITE_APP_BACKEND_ADMIN,
@@ -13,7 +14,10 @@ export const http = axios.create({
 
 http.interceptors.request.use((config) => {
   const token = getToken()
-  if (token) config.headers['x-api-key'] = token
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`
+    config.params = { ...(config.params || {}), unique_id: sso.getUniqueId() }
+  }
   return config
 })
 

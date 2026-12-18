@@ -1,15 +1,18 @@
-
 let express = require('express')
 let _ = require("lodash")
 let router = express.Router()
-const { check_roles } = require("../helpers/authorization")
+const sso = require('../sso')
+const { crear_gate } = require("../helpers/authorization")
 module.exports = router
 
-router.use(function (request, response, next) {
-  console.log("Admin middleware", request.path)
-  check_roles(request, response, next, paths)
-})
+// Gate por ruta: autenticación con sso.authMiddleware y permisos con sso.requirePermission
+// (la tabla `paths` se declara al final del archivo; el gate se resuelve en cada request)
+let gate = null
+router.use((req, res, next) => gate(req, res, next))
 
+// Rutas del paquete SSO usadas: /user/login, /user/sso-profile, /user/me, /user/logout, /user/preferencias.
+// No se expone /user/register: crea usuarios sin autenticación (el gate responde 403).
+router.use("/user", sso.router)
 
 router.use("/user", require("../routes/userAdmin"))
 router.use("/comercios", require("../routes/comercios"))
@@ -25,11 +28,16 @@ router.use("/precios_hoy", require("../routes/preciosHoy"))
 router.use("/locales", require("../routes/localesAdmin"))
 router.use("/estadisticas_evolucion", require("../routes/estadisticasEvolucion"))
 router.use("/busqueda_historica", require("../routes/busquedaHistorica"))
+router.use("/preferencias", require("../routes/preferenciasUsuario"))
 
 var paths = [
+  // Auth propia del router del paquete (sso.router): login con rate limit, token validado por el paquete
   { path: "/user/login", public: true },
-  { path: "/user/sso_login", public: true },
-  { path: "/user/logout" },
+  { path: "/user/sso-profile", public: true },
+  { path: "/user/me", public: true },
+  { path: "/user/logout", public: true },
+  { path: "/user/preferencias", public: true },
+  { path: "/user/preferencias/:clave", public: true },
   { path: "/user/info" },
   { path: "/user/guardar_config" },
   { path: "/user/cambiar_password" },
@@ -106,8 +114,12 @@ var paths = [
   { path: "/estadisticas_evolucion/diaria", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/iniciar", permisos: ["estadisticas.ejecutar"] },
   { path: "/estadisticas_evolucion/cancelar", permisos: ["estadisticas.ejecutar"] },
+  // Solo sesion: preferencias del propio usuario (el id sale del token, no del request)
+  { path: "/preferencias/:clave" },
   { path: "/busqueda_historica/buscar", permisos: ["busquedas.ver"] },
   { path: "/locales/get_all", permisos: ["locales.ver"] },
   { path: "/locales/put_one", permisos: ["locales.editar"] },
   { path: "/comercios", public: true },
 ]
+
+gate = crear_gate(paths)
