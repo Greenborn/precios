@@ -96,7 +96,7 @@
   // Metodologia al pie de cada grafico (se exporta junto con la imagen)
   const metodologiaIndice = computed(() => {
     const base = puntos.value[0]?.periodo
-    return `índice encadenado mensual. Cada mes usa el precio promedio por producto de todos sus registros (del 1 de cada mes al 1 del mes siguiente, sin incluirlo; todos los locales). ` +
+    return `índice encadenado mensual, hasta el último mes completo (el mes en curso no se incluye porque aún no cerró). Cada mes usa el precio promedio por producto de todos sus registros (del 1 de cada mes al 1 del mes siguiente, sin incluirlo; todos los locales). ` +
       `Para los productos con precio en dos meses consecutivos se toma el cociente de precios; la variación mensual de un mes M es la media geométrica ` +
       `de esos cocientes (intervalo del 1 de M-1 al 1 de M), acotados entre ×0,5 y ×2 para neutralizar errores de carga. El índice acumula esas variaciones con base 100 = ${base}. ` +
       `Solo cuentan los meses con precios de al menos 10.000 productos, y un producto que no se actualizó en un mes queda fuera de ese mes y del siguiente.`

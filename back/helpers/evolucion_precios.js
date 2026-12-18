@@ -31,6 +31,13 @@ function limites(periodo) {
   return [`${periodo}-01 00:00:00`, `${mes_siguiente(periodo)}-01 00:00:00`]
 }
 
+// Ultimo mes completo: el mes en curso aun no termino y su promedio seria parcial, asi que
+// la serie llega hasta el mes anterior al actual (su variacion usa solo meses cerrados).
+function ultimo_periodo_completo(hoy = new Date()) {
+  const d = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
 function lista_periodos(desde, hasta) {
   const out = []
   for (let p = desde; p <= hasta; p = mes_siguiente(p)) out.push(p)
@@ -70,7 +77,12 @@ async function ejecutar(job_id) {
       return
     }
     const fmt = (x) => { const d = new Date(x); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
-    const periodos = lista_periodos(fmt(rango.d), fmt(new Date()) > fmt(rango.h) ? fmt(new Date()) : fmt(rango.h))
+    const hasta = ultimo_periodo_completo()
+    if (fmt(rango.d) > hasta) {
+      await actualizar(job_id, { estado: 'error', mensaje: 'Todavía no hay meses completos con precios.', finalizado_en: new Date() })
+      return
+    }
+    const periodos = lista_periodos(fmt(rango.d), hasta)
     await actualizar(job_id, { total_periodos: periodos.length, mensaje: 'Procesando…' })
 
     let anterior = null
@@ -153,4 +165,4 @@ async function marcar_interrumpidos() {
     .update({ estado: 'error', mensaje: 'Interrumpido por reinicio del servidor.', finalizado_en: new Date() })
 }
 
-module.exports = { iniciar, marcar_interrumpidos, _lista_periodos: lista_periodos }
+module.exports = { iniciar, marcar_interrumpidos, ultimo_periodo_completo, _lista_periodos: lista_periodos }

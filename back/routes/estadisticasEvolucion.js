@@ -35,7 +35,11 @@ router.get('/resultado', async (req, res) => {
       id = j?.id
     }
     if (!id) return ok(res, { job_id: null, puntos: [] })
-    const puntos = await global.knex('evolucion_precios_punto').where({ job_id: id }).orderBy('periodo')
+    // Nunca se muestra el mes en curso (incompleto), aunque el job sea anterior a su cierre
+    const puntos = await global.knex('evolucion_precios_punto')
+      .where({ job_id: id })
+      .where('periodo', '<=', evolucion.ultimo_periodo_completo())
+      .orderBy('periodo')
     ok(res, { job_id: Number(id), puntos })
   } catch (e) { err(res, e.message) }
 })
