@@ -15,7 +15,10 @@
       </div>
     </header>
     <div class="px-3 pt-2">
-      <Chart :type="type" :data="data" :options="options" :height="height" />
+      <!-- Slot "grafico": reemplaza el grafico en pantalla; el PNG exportado se sigue generando con Chart.js -->
+      <slot name="grafico">
+        <Chart :type="type" :data="data" :options="options" :height="height" />
+      </slot>
     </div>
     <figcaption class="small text-muted px-3 pb-3 pt-2 mt-2 border-top">
       <b>Metodología:</b> {{ metodologia }}

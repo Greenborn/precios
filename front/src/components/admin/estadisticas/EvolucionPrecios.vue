@@ -35,7 +35,14 @@
         type="line" :data="chartData" :options="chartOptions" height="320px"
         nombre-archivo="evolucion-precios-indice"
         :tabla="tablaIndice"
-      />
+      >
+        <template #grafico>
+          <GbLineChart
+            :series="seriesIndice" :labels="labelsIndice" :y-min="yMinIndice" :y-decimales="1" y-sufijo=""
+            :formato="fmtIndice" :alto="320" titulo="Índice de precios (base 100)"
+          />
+        </template>
+      </GraficoPublicable>
       <GraficoPublicable
         titulo="Registros de precios por mes"
         :subtitulo="rangoPeriodos"
@@ -43,7 +50,14 @@
         type="line" :data="registrosData" :options="registrosOptions" height="260px"
         nombre-archivo="evolucion-precios-registros"
         :tabla="tablaRegistros"
-      />
+      >
+        <template #grafico>
+          <GbLineChart
+            :series="seriesRegistros" :labels="labelsRegistros" y-sufijo=""
+            :formato="fmtRegistros" :alto="260" titulo="Registros de precios por mes"
+          />
+        </template>
+      </GraficoPublicable>
       <GraficoPublicable
         titulo="Variación intermensual (%)"
         :subtitulo="rangoPeriodos"
@@ -61,7 +75,9 @@
 <script setup>
   import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
-  import Chart from '@/components/ui/Chart.vue'
+  import { GbLineChart } from '@greenborn/vue-greenborn-line-chart'
+  import '@greenborn/vue-greenborn-line-chart/style.css'
+  import { CHART_COLORS } from '@/utils/chartTheme'
   import GraficoPublicable from '@/components/ui/GraficoPublicable.vue'
   import DetalleDiario from '@/components/admin/estadisticas/DetalleDiario.vue'
   import { iniciar, cancelar, estado, resultado } from '@/api/admin/estadisticasEvolucion'
@@ -115,6 +131,17 @@
     labels: puntos.value.map(p => p.periodo),
     datasets: [{ label: 'Registros de precios', data: puntos.value.map(p => p.registros), tension: 0, pointRadius: 2 }],
   }))
+  // Series para GbLineChart (pantalla); chartData/registrosData siguen alimentando el export PNG
+  const labelsIndice = computed(() => validos.value.map(p => p.periodo))
+  const seriesIndice = computed(() => [{ name: 'Índice de precios (base 100)', color: CHART_COLORS.primary, values: validos.value.map(p => +p.indice.toFixed(2)) }])
+  const yMinIndice = computed(() => {
+    const v = validos.value.map(p => p.indice)
+    return v.length ? Math.floor(Math.min(...v) / 10) * 10 : 0
+  })
+  const fmtIndice = (v) => v.toLocaleString('es-AR', { maximumFractionDigits: 1 })
+  const labelsRegistros = computed(() => puntos.value.map(p => p.periodo))
+  const seriesRegistros = computed(() => [{ name: 'Registros de precios', color: CHART_COLORS.primary, values: puntos.value.map(p => p.registros) }])
+  const fmtRegistros = (v) => v.toLocaleString('es-AR', { maximumFractionDigits: 0 })
   // Solo meses con mes anterior comparable: el primero y los posteriores a un mes sin muestra no tienen variacion
   const intermensualValidos = computed(() => validos.value.filter(p => p.productos_comparados > 0))
   const intermensualData = computed(() => {
