@@ -28,6 +28,7 @@
             <li><router-link to="/privacidad">Política de privacidad</router-link></li>
             <li><router-link to="/uso-de-datos">Uso de datos</router-link></li>
             <li><button type="button" class="btn btn-link p-0 text-reset" @click="avisoVisible = true">Preferencias de cookies</button></li>
+            <li v-if="mostrarReporte"><button type="button" class="btn btn-link p-0 text-reset" @click="iniciarReporteMovil()">Reportar un error</button></li>
           </ul>
         </nav>
       </div>
@@ -38,6 +39,9 @@
 
 <script setup>
 import { avisoVisible } from '@/utils/consentimiento'
+import { iniciarReporteMovil, esDispositivoMovil } from '@greenborn/vue-greenborn-reporte-contextual'
+// Enlace de reporte de errores: solo en móviles y si el reporte contextual está montado (App.vue).
+const mostrarReporte = Boolean(import.meta.env.VITE_SGI_API_URL) && esDispositivoMovil()
 const anio = new Date().getFullYear()
 const version = __APP_VERSION__
 </script>
