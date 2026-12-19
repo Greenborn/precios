@@ -26,8 +26,10 @@ const ANTIGUEDAD_ANTERIOR_DIAS = 62
 const EMPRESAS_EXCLUIDAS = [191, 236, 237]
 // Un mes solo entra en la serie si tiene precios de al menos esta cantidad de productos
 const MIN_PRODUCTOS = Number(process.env.EVOLUCION_MIN_PRODUCTOS) || 10000
-// Y si tiene datos de al menos esta cantidad de dias distintos (evita meses parciales)
-const DIAS_MIN = Number(process.env.EVOLUCION_DIAS_MIN) || 15
+// Y si tiene datos de al menos esta cantidad de dias distintos
+// Por defecto no se excluyen meses parciales (el ultimo mes cerrado puede tener pocos dias
+// cargados): se muestran con su valor y la cantidad de dias queda en el registro.
+const DIAS_MIN = Number(process.env.EVOLUCION_DIAS_MIN) || 1
 
 let corriendo = null // id del job en ejecucion (uno a la vez)
 
@@ -69,32 +71,26 @@ async function cobertura(periodo) {
 
 // Precio vigente de cada par producto-local al cierre `cierre` (texto 'YYYY-MM-DD HH:MM:SS'):
 // promedio de los registros de su ultimo dia con precio dentro de `dias` dias hacia atras.
-// Clave: `${product_id}|${branch_id}`.
+// Se trae la ventana completa y se resuelve en memoria (mucho mas rapido que el GROUP BY
+// + JOIN anidado sobre la tabla price). Clave: `${product_id}|${branch_id}`.
 async function snapshot(cierre, dias) {
-  const knex = global.knex
-  const ultimos = knex('price as pr')
-    .join('branch as bb', 'bb.id', 'pr.branch_id')
-    .select('pr.product_id', 'pr.branch_id')
-    .max({ mx: 'pr.date_time' })
-    .where('pr.price', '>', 0)
-    .whereNotIn('bb.enterprise_id', EMPRESAS_EXCLUIDAS)
-    .whereRaw('pr.date_time < ?', [cierre])
-    .whereRaw('pr.date_time >= DATE_SUB(?, INTERVAL ? DAY)', [cierre, dias])
-    .groupBy('pr.product_id', 'pr.branch_id')
-  const filas = await knex('price as p')
-    .join(ultimos.as('t'), function () {
-      this.on('t.product_id', '=', 'p.product_id')
-        .andOn('t.branch_id', '=', 'p.branch_id')
-        .andOn('t.mx', '=', 'p.date_time')
-    })
+  const filas = await global.knex('price as p')
+    .join('branch as b', 'b.id', 'p.branch_id')
+    .select('p.product_id', 'p.branch_id', 'p.date_time', 'p.price')
     .where('p.price', '>', 0)
+    .whereNotIn('b.enterprise_id', EMPRESAS_EXCLUIDAS)
     .whereRaw('p.date_time < ?', [cierre])
     .whereRaw('p.date_time >= DATE_SUB(?, INTERVAL ? DAY)', [cierre, dias])
-    .select('p.product_id', 'p.branch_id')
-    .avg({ precio: 'p.price' })
-    .groupBy('p.product_id', 'p.branch_id')
+  const ultimo = new Map() // clave -> { t, suma, n }
+  for (const f of filas) {
+    const k = `${f.product_id}|${f.branch_id}`
+    const t = new Date(f.date_time).getTime()
+    const cur = ultimo.get(k)
+    if (!cur || t > cur.t) ultimo.set(k, { t, suma: Number(f.price), n: 1 })
+    else if (t === cur.t) { cur.suma += Number(f.price); cur.n++ }
+  }
   const mapa = new Map()
-  for (const f of filas) mapa.set(`${f.product_id}|${f.branch_id}`, Number(f.precio))
+  for (const [k, v] of ultimo) mapa.set(k, v.suma / v.n)
   return mapa
 }
 
