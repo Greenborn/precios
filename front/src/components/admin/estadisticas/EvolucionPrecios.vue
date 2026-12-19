@@ -64,7 +64,6 @@
   import Chart from '@/components/ui/Chart.vue'
   import GraficoPublicable from '@/components/ui/GraficoPublicable.vue'
   import DetalleDiario from '@/components/admin/estadisticas/DetalleDiario.vue'
-  import { intervaloIntermensual, periodoAnterior } from '@/utils/periodosEvolucion'
   import { iniciar, cancelar, estado, resultado } from '@/api/admin/estadisticasEvolucion'
   import { AppStore } from '@/stores/app'
 
@@ -120,9 +119,9 @@
   const intermensualValidos = computed(() => validos.value.filter(p => p.productos_comparados > 0))
   const intermensualData = computed(() => {
     const v = intermensualValidos.value
-    // Cada barra se rotula con el mes que acumula la variacion (noviembre = del 1 de nov. al 1 de dic.)
+    // Cada barra se rotula con su mes: variacion del precio medio de M respecto del precio medio de M-1 (como el IPC)
     return {
-      labels: v.map(p => periodoAnterior(p.periodo)),
+      labels: v.map(p => p.periodo),
       datasets: [{
         label: 'Variación intermensual (%)',
         data: v.map(p => +p.variacion_intermensual_pct.toFixed(2)),
@@ -132,7 +131,7 @@
   })
   // Doble click sobre una barra: Chart.js no tiene evento dblclick, se detectan dos clicks
   // seguidos sobre la misma barra. El periodo (M) sale del indice de la barra en intermensualValidos
-  // (la etiqueta muestra M-1, el mes acumulado en el que se mide).
+  // (la etiqueta es el mismo M).
   const detalle = ref({ visible: false, periodo: '' })
   let ultimoClick = { periodo: '', t: 0 }
   function onClickBarra(_evt, elementos) {
@@ -151,7 +150,7 @@
     animation: false,
     onClick: onClickBarra,
     plugins: { tooltip: { callbacks: {
-      title: (items) => `Variación de ${items[0].label}: ${intervaloIntermensual(intermensualValidos.value[items[0].dataIndex].periodo).texto}`,
+      title: (items) => `Variación de ${items[0].label}: precio medio del mes vs. precio medio del mes anterior`,
       afterLabel: (c) => {
         const p = intermensualValidos.value[c.dataIndex]
         const lineas = ['Media geométrica de p1/p0 de productos en ambos meses']
@@ -173,7 +172,7 @@
   }))
   const tablaIntermensual = computed(() => ({
     encabezados: ['Mes acumulado', 'Variación intermensual (%)', 'Productos comparados'],
-    filas: intermensualValidos.value.map(p => [periodoAnterior(p.periodo), p.variacion_intermensual_pct.toFixed(2), p.productos_comparados]),
+    filas: intermensualValidos.value.map(p => [p.periodo, p.variacion_intermensual_pct.toFixed(2), p.productos_comparados]),
   }))
   const chartOptions = {
     animation: false,

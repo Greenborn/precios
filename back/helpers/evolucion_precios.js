@@ -1,11 +1,11 @@
 // Analisis de evolucion de precios (proxy de inflacion) ejecutado en segundo plano.
 //
 // Metodo: indice encadenado tipo Jevons sobre un panel producto-local.
-// - Precio vigente de cada par (producto, local) a una fecha de cierre: promedio de sus
-//   registros del ultimo dia con precio dentro de la ventana de antiguedad permitida
-//   (40 dias para el cierre de M, 62 dias para el cierre de M-1, es decir, el inicio de M).
-// - Variacion mensual: media geometrica de los cocientes p1/p0 de los pares presentes en
-//   ambos cierres. Los cocientes fuera de [RATIO_MIN, RATIO_MAX] se DESCARTAN (no se acotan):
+// - Precio del mes de cada par (producto, local): promedio de los promedios diarios de sus
+//   registros del mes calendario [1 de M, 1 de M+1). Asi es comparable con el IPC, que compara
+//   el precio medio de un mes con el del mes anterior (y no dos fotos puntuales de cierre).
+// - Variacion mensual de M: media geometrica de los cocientes prom(M)/prom(M-1) de los pares
+//   presentes en ambos meses. Los cocientes fuera de [RATIO_MIN, RATIO_MAX] se DESCARTAN (no se acotan):
 //   un error masivo de carga no debe convertirse en un +-100% pleno.
 // - Exclusiones: empresas de prueba (EMPRESAS_EXCLUIDAS).
 // - Validez de un mes: al menos MIN_PRODUCTOS pares producto-local con precio y al menos
@@ -20,8 +20,6 @@ const RATIO_MAX = 2
 const ALERTA_MIN = 0.6
 const ALERTA_MAX = 1.6
 const ALERTA_MIN_PARES = 20
-const ANTIGUEDAD_ACTUAL_DIAS = 40
-const ANTIGUEDAD_ANTERIOR_DIAS = 62
 // Empresas de prueba que no son precios reales de comercios
 const EMPRESAS_EXCLUIDAS = [191, 236, 237]
 // Un mes solo entra en la serie si tiene precios de al menos esta cantidad de productos
@@ -69,28 +67,33 @@ async function cobertura(periodo) {
   return { registros: Number(fila.n), dias: Number(fila.dias) }
 }
 
-// Precio vigente de cada par producto-local al cierre `cierre` (texto 'YYYY-MM-DD HH:MM:SS'):
-// promedio de los registros de su ultimo dia con precio dentro de `dias` dias hacia atras.
-// Se trae la ventana completa y se resuelve en memoria (mucho mas rapido que el GROUP BY
-// + JOIN anidado sobre la tabla price). Clave: `${product_id}|${branch_id}`.
-async function snapshot(cierre, dias) {
+// Precio medio del mes de cada par producto-local: promedio de los promedios diarios, para que
+// un dia con muchas cargas no pese mas que otro. Clave: `${product_id}|${branch_id}`.
+async function promedio_mensual(periodo) {
+  const [d, h] = limites(periodo)
   const filas = await global.knex('price as p')
     .join('branch as b', 'b.id', 'p.branch_id')
     .select('p.product_id', 'p.branch_id', 'p.date_time', 'p.price')
     .where('p.price', '>', 0)
     .whereNotIn('b.enterprise_id', EMPRESAS_EXCLUIDAS)
-    .whereRaw('p.date_time < ?', [cierre])
-    .whereRaw('p.date_time >= DATE_SUB(?, INTERVAL ? DAY)', [cierre, dias])
-  const ultimo = new Map() // clave -> { t, suma, n }
+    .where('p.date_time', '>=', d)
+    .where('p.date_time', '<', h)
+  const dias = new Map() // clave -> Map(dia -> { suma, n })
   for (const f of filas) {
     const k = `${f.product_id}|${f.branch_id}`
-    const t = new Date(f.date_time).getTime()
-    const cur = ultimo.get(k)
-    if (!cur || t > cur.t) ultimo.set(k, { t, suma: Number(f.price), n: 1 })
-    else if (t === cur.t) { cur.suma += Number(f.price); cur.n++ }
+    const t = new Date(f.date_time)
+    const dia = `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`
+    let porDia = dias.get(k)
+    if (!porDia) { porDia = new Map(); dias.set(k, porDia) }
+    const acc = porDia.get(dia)
+    if (acc) { acc.suma += Number(f.price); acc.n++ } else porDia.set(dia, { suma: Number(f.price), n: 1 })
   }
   const mapa = new Map()
-  for (const [k, v] of ultimo) mapa.set(k, v.suma / v.n)
+  for (const [k, porDia] of dias) {
+    let suma = 0
+    for (const { suma: s, n } of porDia.values()) suma += s / n
+    mapa.set(k, suma / porDia.size)
+  }
   return mapa
 }
 
@@ -117,6 +120,7 @@ async function ejecutar(job_id) {
     await actualizar(job_id, { total_periodos: periodos.length, mensaje: 'Procesando…' })
 
     let prevValido = false
+    let anterior = null // promedio del mes anterior (se reutiliza: cada mes se calcula una sola vez)
     let indice = 100
     let procesados = 0
     const alertas = new Set()
@@ -127,14 +131,14 @@ async function ejecutar(job_id) {
         return
       }
       await actualizar(job_id, { periodo_actual: periodo })
-      const [d, h] = limites(periodo)
       const cob = await cobertura(periodo)
-      const actual = await snapshot(h, ANTIGUEDAD_ACTUAL_DIAS)
+      const actual = await promedio_mensual(periodo)
       const valido = actual.size >= MIN_PRODUCTOS && cob.dias >= DIAS_MIN
       if (!valido) {
         // Mes sin muestra o cobertura suficiente: no se grafica y se corta el encadenado
         // (el mes siguiente no se compara contra un mes anterior no consecutivo)
         prevValido = false
+        anterior = null
         if (cob.registros > 0) {
           await knex('evolucion_precios_punto').insert({
             job_id, periodo, productos_comparados: 0, productos_periodo: actual.size,
@@ -149,8 +153,6 @@ async function ejecutar(job_id) {
       let comparados = 0
       let variacion = 0
       if (prevValido) {
-        // Cierre del mes anterior = inicio del mes actual
-        const anterior = await snapshot(d, ANTIGUEDAD_ANTERIOR_DIAS)
         let suma_log = 0
         const porLocal = new Map()
         for (const [k, p1] of actual) {
@@ -181,6 +183,7 @@ async function ejecutar(job_id) {
         variacion_pct: variacion, variacion_intermensual_pct: variacion, indice, registros: cob.registros, valido: true,
       })
       prevValido = true
+      anterior = actual
       procesados++
       await actualizar(job_id, { periodos_procesados: procesados })
       await pausa()
