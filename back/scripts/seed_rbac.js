@@ -38,6 +38,8 @@ const PERMISOS = [
   { nombre: 'precios.ver',         descripcion: 'Ver precios cargados por usuarios' },
   { nombre: 'precios.eliminar',    descripcion: 'Eliminar precios cargados por usuarios' },
   { nombre: 'precios_hoy.listar',   descripcion: 'Listar precios del día de hoy (caché en memoria)' },
+  { nombre: 'precios_anomalos.ver',      descripcion: 'Ver precios anómalos detectados' },
+  { nombre: 'precios_anomalos.ejecutar', descripcion: 'Ejecutar la detección de precios anómalos' },
   { nombre: 'categorias.ver',      descripcion: 'Ver categorías de productos' },
   { nombre: 'categorias.crear',    descripcion: 'Crear categorías de productos' },
   { nombre: 'categorias.editar',   descripcion: 'Editar categorías de productos y su relación con productos' },
@@ -82,6 +84,7 @@ const RUTAS = [
   { path: 'estadisticas', componente: '', icon: 'pi-chart-bar', title: 'Estadísticas', orden_visualizacion: 10 },
   { path: 'evolucion_precios', componente: 'EvolucionPrecios', icon: 'pi-chart-line', title: 'Evolución de precios', orden_visualizacion: 1, root: 'estadisticas' },
   { path: 'busqueda_historica', componente: 'BusquedaHistorica', icon: 'pi-search', title: 'Búsqueda histórica', orden_visualizacion: 11 },
+  { path: 'precios_anomalos', componente: 'AbmPreciosAnomalos', icon: 'pi-exclamation-triangle', title: 'Precios anómalos', orden_visualizacion: 12 },
 ]
 
 async function seed_rbac() {

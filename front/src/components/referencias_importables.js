@@ -17,6 +17,7 @@ export const referencias_componentes = {
   AbmIndicesPrecios: () => import('./admin/abmIndicesPrecios/AbmIndicesPrecios.vue'),
   AbmLocales: () => import('./admin/abmLocales/AbmLocales.vue'),
   EvolucionPrecios: () => import('./admin/estadisticas/EvolucionPrecios.vue'),
+  AbmPreciosAnomalos: () => import('./admin/abmPreciosAnomalos/AbmPreciosAnomalos.vue'),
   BusquedaHistorica: () => import('./admin/busquedaHistorica/BusquedaHistorica.vue'),
   ConfigCuenta: () => import('./admin/cuenta/ConfigCuenta.vue'),
 }

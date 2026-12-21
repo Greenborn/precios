@@ -27,6 +27,7 @@ router.use("/precios_comunitarios", require("../routes/preciosComunitarios"))
 router.use("/precios_hoy", require("../routes/preciosHoy"))
 router.use("/locales", require("../routes/localesAdmin"))
 router.use("/estadisticas_evolucion", require("../routes/estadisticasEvolucion"))
+router.use("/precios_anomalos", require("../routes/preciosAnomalosAdmin"))
 router.use("/busqueda_historica", require("../routes/busquedaHistorica"))
 router.use("/preferencias", require("../routes/preferenciasUsuario"))
 
@@ -109,6 +110,10 @@ var paths = [
   // Solo sesion aca: GET y DELETE exigen permiso con sso.requirePermission en el router
   { path: "/precios_comunitarios/:id" },
   { path: "/precios_hoy/list", permisos: ["precios_hoy.listar"] },
+  { path: "/precios_anomalos/get_all", permisos: ["precios_anomalos.ver"] },
+  { path: "/precios_anomalos/estado", permisos: ["precios_anomalos.ver"] },
+  { path: "/precios_anomalos/detectar", permisos: ["precios_anomalos.ejecutar"] },
+  { path: "/precios_anomalos/cancelar", permisos: ["precios_anomalos.ejecutar"] },
   { path: "/estadisticas_evolucion/estado", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/resultado", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/diaria", permisos: ["estadisticas.ver"] },
