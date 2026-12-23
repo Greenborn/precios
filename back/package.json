@@ -1,6 +1,6 @@
 {
   "name": "precios_back",
-  "version": "1.8.84",
+  "version": "1.8.85",
   "description": "",
   "main": "server.js",
   "scripts": {
