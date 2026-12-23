@@ -10,10 +10,12 @@
 // Con ese orden los registros de cada par quedan contiguos y en orden cronológico, así que
 // solo hace falta guardar el registro anterior del par en curso (memoria constante).
 // Las anomalías se graban en `precios_anomalos` en lotes, con un INSERT por lote, todo secuencial.
-// Nada se borra de `price`.
+// Cada detección REGENERA la tabla: al empezar se vacía `precios_anomalos` y se graban solo las
+// anomalías de esta corrida. Nada se borra de `price` en la detección; el borrado es una acción
+// aparte (ver routes/preciosAnomalosAdmin.js, POST /eliminar).
 //
-// Estado del job en memoria (un job a la vez). Tras un reinicio se pierde el progreso, pero las
-// anomalías ya grabadas persisten.
+// Estado del job en memoria (un job a la vez). Tras un reinicio se pierde el progreso; la tabla
+// queda con lo grabado hasta ese momento y se regenera en la próxima detección.
 
 const UMBRAL = 10
 const LOTE_INSERT = 500
@@ -37,6 +39,9 @@ async function grabar_lote(lote) {
 async function ejecutar(actual) {
   const knex = global.knex
   try {
+    // Regeneración: la tabla de anomalías refleja solo esta corrida
+    await knex('precios_anomalos').del()
+
     const [{ n }] = await knex('price').where('price', '>', 0).count({ n: '*' })
     actual.total = Number(n)
     actual.mensaje = 'Recorriendo precios…'

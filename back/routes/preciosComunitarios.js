@@ -32,10 +32,12 @@ function inicio_de_ayer() {
 // o ayer; si no, se quita de price_today y de memoria. En locales de negocio la memoria sale
 // de `price`, sin ventana. Borra también la copia de precios_negocio.
 // Lanza ErrorCrud ante casos de negocio.
-async function eliminar_precio(id) {
+// opciones.permitir_sin_usuario: lo usa la eliminación de precios anómalos, que puede tocar
+// precios de scraping (sin user_id). Sin esta opción se mantiene la regla de solo usuarios.
+async function eliminar_precio(id, opciones = {}) {
   const precio = await global.knex('price').where({ id }).first()
   if (!precio) throw new ErrorCrud(404, 'Precio no encontrado')
-  if (!precio.user_id) throw new ErrorCrud(400, 'Solo se pueden eliminar precios cargados por usuarios')
+  if (!precio.user_id && !opciones.permitir_sin_usuario) throw new ErrorCrud(400, 'Solo se pueden eliminar precios cargados por usuarios')
 
   let actualizar_buscador = null   // datos para agregar_a_buscador tras commit
   let eliminar_buscador = false

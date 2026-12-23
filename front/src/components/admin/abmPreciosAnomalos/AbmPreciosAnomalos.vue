@@ -1,5 +1,5 @@
 <template>
-  <AbmShell subtitle="Precios que superan el umbral de anomalía respecto del precio anterior del mismo producto y local. Solo se detectan: no se elimina ningún precio.">
+  <AbmShell subtitle="Precios que superan el umbral de anomalía respecto del precio anterior del mismo producto y local. Cada detección regenera la lista. Se pueden eliminar anomalías seleccionadas.">
     <template #actions>
       <button v-if="!enCurso" class="btn btn-primary" :disabled="!puedeEjecutar" @click="lanzar">
         <i class="bi bi-search"></i> Detectar anómalos
@@ -37,7 +37,8 @@
       ref="table_ref"
       id="precios_anomalos"
       :api="vteApi"
-      :config="vteConfig"></VteTableEditor>
+      :config="vteConfig"
+      @rowSelected="onRowSelected"></VteTableEditor>
   </AbmShell>
 </template>
 
@@ -46,16 +47,19 @@
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import { TableEditor as VteTableEditor } from '@greenborn/vue-table-editor'
   import { buildVteList, toVteElementName } from '@/helpers/tableEditorVue'
-  import { get_all, estado, detectar, cancelar } from '@/api/admin/preciosAnomalos'
+  import { get_all, estado, detectar, cancelar, eliminar } from '@/api/admin/preciosAnomalos'
   import { AppStore } from '@/stores/app'
 
   const storeApp = AppStore()
-  const puedeEjecutar = computed(() => (storeApp.userInfo?.permisos || []).includes('precios_anomalos.ejecutar'))
+  const permisos = computed(() => storeApp.userInfo?.permisos || [])
+  const puedeEjecutar = computed(() => permisos.value.includes('precios_anomalos.ejecutar'))
+  const puedeEliminar = computed(() => permisos.value.includes('precios.eliminar'))
 
   const table_ref = ref()
   const job = ref(null)
   const umbral = ref(10)
   const error = ref('')
+  const seleccion = ref([])
   let timer = null
   let estabaCorriendo = false
 
@@ -74,9 +78,70 @@
   const vteConfig = computed(() => ({
     lazy: true,
     showFilterRow: true,
-    selectionMode: 'none',
+    selectionMode: 'multiple',
     elementName: toVteElementName(nombre_elemento),
+    buttons: {
+      toolbar: [
+        {
+          key: 'eliminar_actual', icon: 'trash', severity: 'danger',
+          label: 'Eliminar precio anómalo',
+          isDisabled: () => !puedeEliminar.value || seleccion.value.length === 0,
+          onClick: () => confirmarEliminar('actual'),
+        },
+        {
+          key: 'eliminar_anterior', icon: 'trash', severity: 'warning',
+          label: 'Eliminar precio anterior',
+          isDisabled: () => !puedeEliminar.value || seleccion.value.length === 0,
+          onClick: () => confirmarEliminar('anterior'),
+        },
+      ],
+    },
   }))
+
+  function onRowSelected(filas) {
+    seleccion.value = Array.isArray(filas) ? filas : (filas ? [filas] : [])
+  }
+
+  // modo 'actual': borra el precio anómalo. modo 'anterior': borra el precio de referencia.
+  // En ambos casos se borra también la anomalía seleccionada.
+  function confirmarEliminar(modo) {
+    const cantidad = seleccion.value.length
+    if (cantidad === 0) return
+    const que = modo === 'actual' ? 'el precio anómalo' : 'el precio anterior de referencia'
+    storeApp.mostrar_confirm({
+      title: 'Eliminar anomalías',
+      text: `Se eliminará ${que} de ${cantidad} anomalía(s) de la tabla de precios, junto con cada anomalía. Esta acción no se puede deshacer. ¿Continuar?`,
+      severity_confirmar: 'warning',
+      confirmar_accion: () => ejecutarEliminar(modo),
+    })
+  }
+
+  async function ejecutarEliminar(modo) {
+    const ids = seleccion.value.map(f => f.id)
+    error.value = ''
+    try {
+      const r = await eliminar({ ids, modo })
+      if (!r?.stat) {
+        error.value = r?.text || 'No se pudo eliminar.'
+        storeApp.mostrar_alerta(error.value, 'error')
+      } else {
+        const d = r.data
+        storeApp.mostrar_alerta(
+          `Anomalías eliminadas: ${d.eliminadas_anomalias}. Precios borrados: ${d.eliminados_precios}` +
+          (d.precios_ya_inexistentes ? `. Ya inexistentes: ${d.precios_ya_inexistentes}` : '') +
+          (d.sin_precio_anterior ? `. Sin precio anterior (no eliminadas): ${d.sin_precio_anterior}` : ''),
+          'success'
+        )
+      }
+    } catch (e) {
+      console.error(e)
+      error.value = e.response?.data?.message || 'Error al eliminar.'
+      storeApp.mostrar_alerta(error.value, 'error')
+    } finally {
+      seleccion.value = []
+      refrescarTabla()
+    }
+  }
 
   function refrescarTabla() {
     if (table_ref.value) table_ref.value.refresh()

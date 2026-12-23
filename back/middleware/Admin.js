@@ -114,6 +114,7 @@ var paths = [
   { path: "/precios_anomalos/estado", permisos: ["precios_anomalos.ver"] },
   { path: "/precios_anomalos/detectar", permisos: ["precios_anomalos.ejecutar"] },
   { path: "/precios_anomalos/cancelar", permisos: ["precios_anomalos.ejecutar"] },
+  { path: "/precios_anomalos/eliminar", permisos: ["precios.eliminar"] },
   { path: "/estadisticas_evolucion/estado", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/resultado", permisos: ["estadisticas.ver"] },
   { path: "/estadisticas_evolucion/diaria", permisos: ["estadisticas.ver"] },
