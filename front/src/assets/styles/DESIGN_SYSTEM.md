@@ -35,6 +35,8 @@ Bootstrap usa los mismos valores: `$primary` verde, `$secondary` slate-500, `$bo
 ## Clases utilitarias
 
 - `.gb-num` — números tabulares (precios, KPIs, tablas).
+- `.gb-money` — valores monetarios en tablas: alineado a la derecha, monoespaciado. Norma en `agents.md` (sección "Norma para valores monetarios en tablas").
+- `.gb-pct`, `.gb-pct--pos`, `.gb-pct--neg`, `.gb-pct--zero` — porcentajes de negocio: monoespaciado, verde/rojo/neutro según signo. Usar con `formatPorcentaje` y `claseSignoPorcentaje` de `helpers/porcentaje.js`. Norma en `agents.md` (sección "Norma para porcentajes").
 - `.gb-text-muted`, `.gb-surface` (fondo+borde+radio), `.gb-shadow-sm|.gb-shadow|.gb-shadow-lg`, `.gb-rounded-sm|.gb-rounded|.gb-rounded-lg`.
 - `.gb-hover-lift` (sube 2px + sombra), `.gb-focus-ring`, `.gb-truncate`.
 - `.gb-field`, `.gb-field__label`, `.gb-field__help`, `.gb-field__error` (los usan los inputs; reutilizables a mano).

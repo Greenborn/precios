@@ -3,7 +3,7 @@
     <CrudModulo
       recurso="precios_hoy"
       endpoint="/precios_hoy"
-      :http="crudHttp"
+      :http="crudHttpMonetarioAdm"
       :permisos="permisos"
       titulo="Precios de hoy"
       :elemento="{ singular: 'Precio de hoy', gender: 'M' }"
@@ -17,6 +17,9 @@
   import { CrudModulo } from '@greenborn/vue-greenborn-crud'
   import '@greenborn/vue-greenborn-crud/style.css'
   import { crudHttp } from '@/helpers/crudHttp'
+  import { crudHttpMonetario } from '@/helpers/monetario'
+
+  const crudHttpMonetarioAdm = crudHttpMonetario(crudHttp)
   import { AppStore } from '@/stores/app'
 
   const storeApp = AppStore()

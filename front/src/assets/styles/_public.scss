@@ -241,8 +241,8 @@ body.cls-public { background: var(--gb-bg); }
   display: inline-flex; align-items: center; gap: .2rem;
   font-size: .8125rem; font-weight: 600;
   padding: .1rem .5rem; border-radius: var(--gb-radius-pill);
-  &--up   { color: var(--gb-danger);  background: var(--gb-danger-soft); }
-  &--down { color: var(--gb-success); background: var(--gb-success-soft); }
+  &--up   { color: var(--gb-success); background: var(--gb-success-soft); }
+  &--down { color: var(--gb-danger);  background: var(--gb-danger-soft); }
   &--flat { color: var(--gb-text-muted); background: var(--gb-surface-2); }
 }
 

@@ -47,6 +47,7 @@
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import { TableEditor as VteTableEditor } from '@greenborn/vue-table-editor'
   import { buildVteList, toVteElementName } from '@/helpers/tableEditorVue'
+  import { formateadoresMonetarios } from '@/helpers/monetario'
   import { get_all, estado, detectar, cancelar, eliminar } from '@/api/admin/preciosAnomalos'
   import { AppStore } from '@/stores/app'
 
@@ -77,6 +78,7 @@
 
   const vteConfig = computed(() => ({
     lazy: true,
+    valueFormatters: formateadoresMonetarios(),
     showFilterRow: true,
     selectionMode: 'multiple',
     elementName: toVteElementName(nombre_elemento),

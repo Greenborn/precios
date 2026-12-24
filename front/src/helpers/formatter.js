@@ -62,6 +62,15 @@ export function formatMoney(value, decimals=2) {
   return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")
 }
 
+// Moneda para tablas y listados: "$ 1.234,56" (es-AR, ARS, siempre 2 decimales).
+// Vacío si no hay valor numérico.
+export function formatMoneda(value) {
+  if (value === null || value === undefined || value === '') return ''
+  const n = Number(value)
+  if (Number.isNaN(n)) return ''
+  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+}
+
 export function fechaDateToString( fecha, separador, formato='dd-mm-YYYY' ){
   if (fecha == null){
     return null

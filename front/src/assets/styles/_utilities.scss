@@ -3,6 +3,28 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
+// Valores monetarios en tablas: alineados a la derecha, monoespaciados y con dígitos tabulares.
+// Se aplica a la celda (td) y, si la tabla lo tiene, al encabezado (th) de la columna.
+.gb-money {
+  text-align: right !important;
+  font-family: var(--gb-font-mono) !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+// vue-table-editor usa flex dentro del encabezado: hay que alinear el contenido a la derecha.
+.te-th.gb-money .te-th-content { justify-content: flex-end; }
+.te-th.gb-money .te-th-label { justify-content: flex-end; }
+
+// Porcentajes de negocio (helper helpers/porcentaje.js): monoespaciado, dígitos tabulares y color por signo.
+// Alineación: en tablas agregar la clase text-end a la celda (td) y al encabezado (th).
+.gb-pct {
+  font-family: var(--gb-font-mono) !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gb-pct--pos { color: var(--gb-success) !important; }
+.gb-pct--neg { color: var(--gb-danger) !important; }
+.gb-pct--zero { color: var(--gb-text-muted) !important; }
 .gb-text-muted { color: var(--gb-text-muted) !important; }
 .gb-bg-surface-2 { background: var(--gb-surface-2) !important; }
 .gb-surface {

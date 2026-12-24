@@ -24,8 +24,8 @@
     <template v-if="puntos.length">
       <div class="row g-3 mb-3">
         <div v-if="ultimo" class="col-6 col-md-3"><StatCard label="Índice actual (base 100)" :value="ultimo.indice.toFixed(1)" /></div>
-        <div v-if="ultimo" class="col-6 col-md-3"><StatCard label="Variación acumulada" :value="acumulada + '%'" /></div>
-        <div v-if="ultimo" class="col-6 col-md-3"><StatCard label="Último mes" :value="ultimo.variacion_pct.toFixed(2) + '%'" /></div>
+        <div v-if="ultimo" class="col-6 col-md-3"><StatCard label="Variación acumulada" :value="formatPorcentaje(acumulada)" :value-class="claseSignoPorcentaje(acumulada)" /></div>
+        <div v-if="ultimo" class="col-6 col-md-3"><StatCard label="Último mes" :value="formatPorcentaje(ultimo.variacion_pct)" :value-class="claseSignoPorcentaje(ultimo.variacion_pct)" /></div>
         <div class="col-6 col-md-3"><StatCard label="Períodos" :value="String(puntos.length)" /></div>
       </div>
       <GraficoPublicable
@@ -78,6 +78,7 @@
   import { GbLineChart } from '@greenborn/vue-greenborn-line-chart'
   import '@greenborn/vue-greenborn-line-chart/style.css'
   import { CHART_COLORS } from '@/utils/chartTheme'
+  import { formatPorcentaje, claseSignoPorcentaje } from '@/helpers/porcentaje'
   import GraficoPublicable from '@/components/ui/GraficoPublicable.vue'
   import DetalleDiario from '@/components/admin/estadisticas/DetalleDiario.vue'
   import { iniciar, cancelar, estado, resultado } from '@/api/admin/estadisticasEvolucion'
@@ -181,7 +182,7 @@
       afterLabel: (c) => {
         const p = intermensualValidos.value[c.dataIndex]
         const lineas = ['Media geométrica de p1/p0 de productos en ambos meses']
-        if (p) lineas.push(`Variación mensual del índice (media geométrica): ${p.variacion_pct.toFixed(2)}%`, `Productos comparados: ${p.productos_comparados}`)
+        if (p) lineas.push(`Variación mensual del índice (media geométrica): ${formatPorcentaje(p.variacion_pct)}`, `Productos comparados: ${p.productos_comparados}`)
         return lineas
       },
     } } },
@@ -205,7 +206,7 @@
     animation: false,
     plugins: { tooltip: { callbacks: { afterLabel: (c) => {
       const p = validos.value[c.dataIndex]
-      return `Variación mensual: ${p.variacion_pct.toFixed(2)}%\nProductos comparados: ${p.productos_comparados}`
+      return `Variación mensual: ${formatPorcentaje(p.variacion_pct)}\nProductos comparados: ${p.productos_comparados}`
     } } } },
   }
 

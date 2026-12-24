@@ -12,7 +12,7 @@
     </div>
 
     <div class="pub-grid pub-grid--stats mb-3">
-        <StatCard label="Precio actual" icon="bi-tag" :value="kpis.actual" :delta="kpis.delta" invertColors hint="en el período" />
+        <StatCard label="Precio actual" icon="bi-tag" :value="kpis.actual" :delta="kpis.delta" deltaPorcentaje invertColors hint="en el período" />
         <StatCard label="Mínimo" icon="bi-arrow-down" tone="success" :value="kpis.min" />
         <StatCard label="Máximo" icon="bi-arrow-up" tone="danger" :value="kpis.max" />
         <StatCard label="Registros" icon="bi-calendar3" tone="info" :value="kpis.registros" />

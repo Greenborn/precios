@@ -7,12 +7,12 @@
       <div class="table-responsive mt-3" style="max-height: 320px">
         <table class="table table-sm table-striped mb-0">
           <thead class="sticky-top bg-white">
-            <tr><th>Día</th><th class="text-end">Variación (%)</th><th class="text-end">Productos comparados</th><th class="text-end">Productos con precio ese día</th></tr>
+            <tr><th>Día</th><th class="text-end">Variación</th><th class="text-end">Productos comparados</th><th class="text-end">Productos con precio ese día</th></tr>
           </thead>
           <tbody>
             <tr v-for="d in dias" :key="d.dia" :class="{ 'text-muted': !d.valido }">
               <td>{{ d.dia }}</td>
-              <td class="text-end">{{ d.valido ? d.variacion_pct.toFixed(2) : '—' }}</td>
+              <td class="text-end gb-pct" :class="claseSignoPorcentaje(d.valido ? d.variacion_pct : null)">{{ d.valido ? formatPorcentaje(d.variacion_pct) : '—' }}</td>
               <td class="text-end">{{ d.productos_comparados }}</td>
               <td class="text-end">{{ d.productos_dia }}</td>
             </tr>
@@ -34,6 +34,7 @@
   import Dialog from '@/components/ui/Dialog.vue'
   import Chart from '@/components/ui/Chart.vue'
   import { diaria } from '@/api/admin/estadisticasEvolucion'
+  import { formatPorcentaje, claseSignoPorcentaje } from '@/helpers/porcentaje'
   import { intervaloIntermensual, nombrePeriodo, periodoAnterior } from '@/utils/periodosEvolucion'
 
   const props = defineProps({

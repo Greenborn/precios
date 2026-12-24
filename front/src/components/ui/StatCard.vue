@@ -5,9 +5,9 @@
       <span v-if="icon" class="gb-stat__icon" :class="'gb-stat__icon--' + tone"><Icon :name="icon" /></span>
     </div>
     <Skeleton v-if="loading" width="60%" height="1.75rem" />
-    <div v-else class="gb-stat__value gb-num"><slot>{{ value }}</slot></div>
+    <div v-else class="gb-stat__value gb-num" :class="valueClass"><slot>{{ value }}</slot></div>
     <div v-if="!loading && (delta !== null && delta !== undefined && delta !== '' || hint)" class="gb-stat__foot">
-      <span v-if="delta !== null && delta !== undefined && delta !== ''" class="gb-stat__delta gb-num" :class="['is-' + trend, good === true ? 'is-good' : good === false ? 'is-bad' : '']">
+      <span v-if="delta !== null && delta !== undefined && delta !== ''" class="gb-stat__delta gb-num" :class="['is-' + trend, deltaPorcentaje ? 'gb-pct' : '', good === true ? 'is-good' : good === false ? 'is-bad' : '']">
         <span aria-hidden="true">{{ trend === 'up' ? '▲' : trend === 'down' ? '▼' : '•' }}</span>
         {{ deltaText }}
       </span>
@@ -20,12 +20,17 @@
 import { computed } from 'vue'
 import Icon from './Icon.vue'
 import Skeleton from './Skeleton.vue'
+import { formatPorcentaje } from '@/helpers/porcentaje'
 
 const props = defineProps({
   label: { type: String, default: '' },
   value: { type: [String, Number], default: '' },
   delta: { type: [Number, String], default: null },  // variación; número => se formatea como %
   deltaSuffix: { type: String, default: '%' },
+  // true => el delta es un porcentaje de negocio: se muestra con formatPorcentaje (signo y dos decimales)
+  deltaPorcentaje: { type: Boolean, default: false },
+  // clase extra para el valor principal (p.ej. gb-pct--pos / gb-pct--neg de helpers/porcentaje.js)
+  valueClass: { type: [String, Array, Object], default: '' },
   // Si subir es malo (p.ej. precios/inflación), invertir colores
   invertColors: { type: Boolean, default: false },
   hint: { type: String, default: '' },               // texto al lado de la variación, ej "vs. mes anterior"
@@ -38,9 +43,12 @@ const num = computed(() => typeof props.delta === 'number' ? props.delta : parse
 const dir = computed(() => isNaN(num.value) || num.value === 0 ? 'flat' : (num.value > 0 ? 'up' : 'down'))
 // trend = dirección + semántica de color
 const trend = computed(() => dir.value)
+// Color: se deriva del SIGNO del valor real. Positivo => good (verde), negativo => bad (rojo), 0 => neutro.
+// invertColors invierte esa regla (p.ej. precios: subir es malo). El signo del texto no se invierte nunca.
 const good = computed(() => dir.value === 'flat' ? null : (dir.value === 'up') !== props.invertColors)
 const deltaText = computed(() => {
   if (typeof props.delta === 'string' && isNaN(num.value)) return props.delta
+  if (props.deltaPorcentaje) return formatPorcentaje(num.value)
   const abs = Math.abs(num.value)
   return abs.toLocaleString('es-AR', { maximumFractionDigits: 2 }) + props.deltaSuffix
 })

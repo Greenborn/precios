@@ -172,3 +172,35 @@ Si necesitas:
 ---
 
 *Última actualización: 2026-10-16*
+
+## Norma para valores monetarios en tablas
+
+Todo valor monetario que se muestre en una tabla (cualquier control de tabla: `DataTable`, `TableEditor`/CrudModulo, `<table>` propio) debe:
+
+- Formatearse como moneda con `formatMoneda` de `front/src/helpers/formatter.js` (`$ 1.234,56`, dos decimales, es-AR, ARS).
+- Alinearse a la derecha y usar fuente monoespaciada con la clase `.gb-money` (en la celda y en el encabezado de la columna).
+
+Cómo aplicarlo según el control:
+
+- `<table>` propio: `class="gb-money"` en la celda `td` y en el `th` de la columna.
+- `DataTable`: columna con `money: true`.
+- `TableEditor` / CrudModulo: el campo debe estar en `marcarMonetarios` / `CAMPOS_MONETARIOS` de `front/src/helpers/monetario.js`; en CrudModulo usar `crudHttpMonetario(crudHttp)` y en `TableEditor` puro, `valueFormatters: formateadoresMonetarios()`.
+
+Si aparece un campo monetario nuevo, agregarlo a `CAMPOS_MONETARIOS`. No mostrar montos en tablas con `toFixed`, `toLocaleString` sin moneda ni sin alineación.
+
+## Norma para porcentajes
+
+Todo porcentaje de negocio que se muestre (variaciones, KPIs, tooltips, celdas de tabla) debe:
+
+- Formatearse con `formatPorcentaje(valor, decimales = 2)` de `front/src/helpers/porcentaje.js`: dos decimales, es-AR, sufijo ` %` (`+3,25 %`, `-1,40 %`). Devuelve `''` si el valor no es numérico.
+- Indicar signo explícito: `+` si es positivo y `-` si es negativo. Cero: sin signo y neutro.
+- Teñirse según el signo con `claseSignoPorcentaje(valor)`: `gb-pct--pos` (verde), `gb-pct--neg` (rojo), `gb-pct--zero` (neutro, sin color) o `''` si no es numérico. Las clases están en `_utilities.scss` junto con `.gb-pct` (fuente monoespaciada, dígitos tabulares).
+- En tablas, alinear a la derecha con `text-end` en la celda y en el encabezado.
+
+Cómo aplicarlo:
+
+- Celda o texto propio: `<td class="text-end gb-pct" :class="claseSignoPorcentaje(v)">{{ formatPorcentaje(v) }}</td>`.
+- `StatCard`: `:value="formatPorcentaje(v)" :value-class="claseSignoPorcentaje(v)"` para el valor principal; para un delta numérico usar la prop `deltaPorcentaje`. El color del delta sale del signo real; `invertColors` lo invierte (p. ej. precios, donde subir es malo), pero el texto nunca invierte el signo.
+- Gráficos: tooltips y ticks con `formatPorcentaje`. Los colores de barras se mantienen como estén definidos en cada gráfico.
+
+No aplica a escalas de texto, anchos/CSS con `%`, progreso de jobs ni valores de layout. Los montos siguen la norma de valores monetarios.

@@ -6,6 +6,7 @@ import { escapar_html } from '@/utils/html'
 import { getCamposJson, mapFilaJSONtabla, getCamposJSONyFieldDef } from './mapCampoJSON'
 import { getProcessFieldDef, getFieldDefFFormated } from './procesarFieldDef'
 import { row_formatter } from './formatter'
+import { marcarMonetarios } from './monetario'
 
 // Convierte la respuesta del backend ({ stat, data: { rows, fields_def, total?, ... } })
 // al contrato que espera vue-table-editor ({ status, data: { rows, totalRecords, fields_def } })
@@ -38,7 +39,7 @@ export function buildVteList(get_all, { onFieldsDef } = {}) {
     const full_fields_def = getFieldDefFFormated(fields_def)
     if (onFieldsDef) onFieldsDef(full_fields_def)
     // para la tabla se filtran las columnas ocultas (la libreria no respeta el flag hide).
-    const table_fields_def = getProcessFieldDef(full_fields_def)
+    const table_fields_def = marcarMonetarios(getProcessFieldDef(full_fields_def))
 
     const tr = totalRecords ?? total ?? rows.length
     return { status: true, data: { rows, fields_def: table_fields_def, totalRecords: tr } }

@@ -30,7 +30,7 @@
               <th>Producto</th>
               <th>Local</th>
               <th>Ciudad</th>
-              <th class="text-end">Precio vigente</th>
+              <th class="text-end gb-money">Precio vigente</th>
               <th>Fecha del registro</th>
             </tr>
           </thead>
@@ -39,7 +39,7 @@
               <td>{{ f.producto }}</td>
               <td>{{ f.local || `Local ${f.branch_id}` }}</td>
               <td>{{ f.ciudad || '' }}</td>
-              <td class="text-end">{{ formato_precio(f.precio) }}</td>
+              <td class="gb-money">{{ formato_precio(f.precio) }}</td>
               <td>{{ formato_fecha(f.fecha_registro) }}</td>
             </tr>
             <tr v-if="!resultado.rows.length">
@@ -56,6 +56,7 @@
   import { ref, computed } from 'vue'
   import AbmShell from '@/components/admin/shared/AbmShell.vue'
   import { buscar } from '@/api/admin/busquedaHistorica'
+  import { formatMoneda } from '@/helpers/formatter'
 
   const hoy = new Date().toISOString().slice(0, 10)
   const fecha = ref(hoy)
@@ -70,8 +71,7 @@
   })
 
   function formato_precio(v) {
-    const n = Number(v)
-    return isNaN(n) ? '' : n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    return formatMoneda(v)
   }
 
   function formato_fecha(v) {

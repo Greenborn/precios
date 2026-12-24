@@ -186,13 +186,13 @@
             </h3>
             <div class="table-responsive">
               <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light"><tr><th>Artículo</th><th class="text-end">Precio</th><th class="text-end">Actualizado</th><th class="text-end">Acciones</th></tr></thead>
+                <thead class="table-light"><tr><th>Artículo</th><th class="text-end gb-money">Precio</th><th class="text-end">Actualizado</th><th class="text-end">Acciones</th></tr></thead>
                 <tbody>
                   <tr v-for="p in g.items" :key="p.id">
                     <td>{{ p.producto }}</td>
-                    <td class="text-end fw-semibold gb-num">
+                    <td class="gb-money fw-semibold">
                       <input v-if="edicion.id === p.id" v-model="edicion.valor" type="text" inputmode="decimal"
-                             class="form-control form-control-sm text-end ms-auto" style="max-width: 8rem"
+                             class="form-control form-control-sm text-end ms-auto gb-money" style="max-width: 8rem"
                              :aria-label="`Nuevo precio de ${p.producto}`"
                              @keyup.enter="guardar_edicion(p)" @keyup.esc="cancelar_edicion">
                       <span v-else>{{ formato_moneda(p.precio) }}</span>
@@ -245,6 +245,7 @@ import PublicTopBar from '../components/publico/PublicTopBar.vue'
 import PublicFooter from '../components/publico/PublicFooter.vue'
 import ContactosForm from '../components/publico/ContactosForm.vue'
 import PerfilNegocioForm from '../components/publico/PerfilNegocioForm.vue'
+import { formatMoneda } from '../helpers/formatter'
 import { LocalesMapa, useLocales } from '@greenborn/vue-greenborn-locales-mapa'
 import '@greenborn/vue-greenborn-map-viewer/style.css'
 import { http, guardar_foto_articulo, obtener_mi_perfil, listar_mis_precios, editar_mi_precio, eliminar_mi_precio } from '../api/negocio'
@@ -368,7 +369,7 @@ function ir_tab(id) {
 
 const filtro_precios = ref('')
 const filtro_local = ref('')
-const formato_moneda = (v) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(Number(v))
+const formato_moneda = (v) => formatMoneda(v)
 function formato_fecha(v) {
   const d = new Date(String(v || '').replace(' ', 'T'))
   return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-AR')

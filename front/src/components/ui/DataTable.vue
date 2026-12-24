@@ -14,6 +14,7 @@
               :key="col.field"
               :style="col.headerStyle"
               class="dthead"
+              :class="{ 'gb-money': col.money }"
               :aria-sort="sort.field === col.field ? (sort.direction === 'asc' ? 'ascending' : 'descending') : null"
             >
               <span
@@ -69,7 +70,7 @@
                 @click.stop
               />
             </td>
-            <td v-for="col in columns" :key="col.key">{{ row[col.field] }}</td>
+            <td v-for="col in columns" :key="col.key" :class="{ 'gb-money': col.money }">{{ col.money ? formatMoneda(row[col.field]) : row[col.field] }}</td>
           </tr>
           <tr v-if="pagedRows.length === 0" class="dt-empty-row">
             <td :colspan="colspanCount">
@@ -116,6 +117,7 @@ import { ref, computed, watch } from 'vue'
 import Icon from './Icon.vue'
 import Skeleton from './Skeleton.vue'
 import EmptyState from './EmptyState.vue'
+import { formatMoneda } from '../../helpers/formatter'
 
 const props = defineProps({
   value: { type: Array, default: () => [] },

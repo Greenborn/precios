@@ -11,7 +11,7 @@
             <StatCard label="Productos analizados" icon="bi-box-seam" :loading="cargando"
                       :value="mayor_aumento_diario.length.toLocaleString('es-AR')" />
             <StatCard label="Variación mediana" icon="bi-percent" tone="warning" :loading="cargando"
-                      :value="media_porcentaje_aumento !== undefined ? media_porcentaje_aumento + '%' : '—'" />
+                      :value="formatPorcentaje(media_porcentaje_aumento) || '—'" :value-class="claseSignoPorcentaje(media_porcentaje_aumento)" />
             <StatCard label="Subieron" icon="bi-arrow-up-right" tone="danger" :loading="cargando"
                       :value="resumen.subieron.toLocaleString('es-AR')" />
             <StatCard label="Bajaron" icon="bi-arrow-down-right" tone="success" :loading="cargando"
@@ -78,6 +78,7 @@ import { CHART_COLORS } from '../utils/chartTheme'
 
 import GraficoEvolucionPrecio from '../components/publico/GraficoEvolucionPrecio.vue'
 import { formatMoney, fechaDateToString } from '../helpers/formatter'
+import { formatPorcentaje, claseSignoPorcentaje } from '../helpers/porcentaje'
 
 const MODAL_STYLE = { width: '100vw', 'min-height': "100vh" }
 const storeApp = AppStore()
@@ -125,8 +126,8 @@ const chartData = computed(() => {
 })
 const chartOptions = {
     indexAxis: 'y',
-    plugins: { legend: { display: false } },
-    scales: { x: { ticks: { callback: v => v + '%' } } }
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => formatPorcentaje(c.parsed.x) } } },
+    scales: { x: { ticks: { callback: v => formatPorcentaje(v, 0) } } }
 }
 
 async function mostrar_estadisticas( item ){
