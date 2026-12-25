@@ -123,15 +123,29 @@ router.post('/cancelar', (req, res) => {
 // Eliminación de anomalías seleccionadas.
 //   modo 'actual':   borra el precio anómalo (price_id).
 //   modo 'anterior': borra el precio de referencia (price_id_anterior).
-// En ambos casos se borra también la fila de precios_anomalos.
+//   modo 'ambos':    borra el precio anómalo y el de referencia (requiere referencia).
+// En todos los casos se borra también la fila de precios_anomalos.
 // Acceso secuencial (AGENTS.md): una anomalía por vez, sin Promise.all.
 const LIMITE_ELIMINAR = 1000
+const MODOS_ELIMINAR = ['actual', 'anterior', 'ambos']
 let ELIMINANDO = false
 
-// POST /eliminar  body: { ids: [id_anomalia, ...], modo: 'actual' | 'anterior' }
+// Borra un precio; si ya no existe (404) lo cuenta aparte y sigue.
+async function borrar_precio_tolerante(id_precio, resultado) {
+  try {
+    await eliminar_precio(String(id_precio), { permitir_sin_usuario: true })
+    resultado.eliminados_precios++
+  } catch (e) {
+    // 404: el precio ya no existe (p. ej. lo borró otra anomalía); se limpia la fila igual
+    if (!(e instanceof ErrorCrud && e.status === 404)) throw e
+    resultado.precios_ya_inexistentes++
+  }
+}
+
+// POST /eliminar  body: { ids: [id_anomalia, ...], modo: 'actual' | 'anterior' | 'ambos' }
 router.post('/eliminar', sso.requirePermission('precios.eliminar'), async (req, res) => {
   const modo = req.body?.modo
-  if (modo !== 'actual' && modo !== 'anterior') return err(res, 'Modo inválido.')
+  if (!MODOS_ELIMINAR.includes(modo)) return err(res, 'Modo inválido.')
 
   const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : [])
     .map(id => String(id).trim()).filter(id => /^\d+$/.test(id) && Number(id) > 0))]
@@ -151,20 +165,17 @@ router.post('/eliminar', sso.requirePermission('precios.eliminar'), async (req, 
       const anomalia = await global.knex('precios_anomalos').where({ id }).first()
       if (!anomalia) continue // ya eliminada
 
-      const id_precio = modo === 'anterior' ? anomalia.price_id_anterior : anomalia.price_id
-      if (!id_precio) {
-        // Sin referencia no hay precio que borrar: la anomalía se conserva
+      if ((modo === 'anterior' || modo === 'ambos') && !anomalia.price_id_anterior) {
+        // Sin referencia no hay precio anterior que borrar: la anomalía se conserva
         resultado.sin_precio_anterior++
         continue
       }
 
-      try {
-        await eliminar_precio(String(id_precio), { permitir_sin_usuario: true })
-        resultado.eliminados_precios++
-      } catch (e) {
-        // 404: el precio ya no existe (p. ej. lo borró otra anomalía); se limpia la fila igual
-        if (!(e instanceof ErrorCrud && e.status === 404)) throw e
-        resultado.precios_ya_inexistentes++
+      if (modo === 'actual' || modo === 'ambos') {
+        if (anomalia.price_id) await borrar_precio_tolerante(anomalia.price_id, resultado)
+      }
+      if (modo === 'anterior' || modo === 'ambos') {
+        await borrar_precio_tolerante(anomalia.price_id_anterior, resultado)
       }
 
       await global.knex('precios_anomalos').where({ id }).del()

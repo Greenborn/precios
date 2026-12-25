@@ -96,6 +96,12 @@
           isDisabled: () => !puedeEliminar.value || seleccion.value.length === 0,
           onClick: () => confirmarEliminar('anterior'),
         },
+        {
+          key: 'eliminar_ambos', icon: 'trash', severity: 'danger',
+          label: 'Eliminar ambos precios',
+          isDisabled: () => !puedeEliminar.value || seleccion.value.length === 0,
+          onClick: () => confirmarEliminar('ambos'),
+        },
       ],
     },
   }))
@@ -104,12 +110,18 @@
     seleccion.value = Array.isArray(filas) ? filas : (filas ? [filas] : [])
   }
 
-  // modo 'actual': borra el precio anómalo. modo 'anterior': borra el precio de referencia.
-  // En ambos casos se borra también la anomalía seleccionada.
+  // modo 'actual': borra el precio anómalo. 'anterior': borra el precio de referencia.
+  // 'ambos': borra los dos. En todos los casos se borra también la anomalía seleccionada.
+  const QUE_ELIMINAR = {
+    actual: 'el precio anómalo',
+    anterior: 'el precio anterior de referencia',
+    ambos: 'el precio anómalo y el precio anterior de referencia',
+  }
+
   function confirmarEliminar(modo) {
     const cantidad = seleccion.value.length
     if (cantidad === 0) return
-    const que = modo === 'actual' ? 'el precio anómalo' : 'el precio anterior de referencia'
+    const que = QUE_ELIMINAR[modo]
     storeApp.mostrar_confirm({
       title: 'Eliminar anomalías',
       text: `Se eliminará ${que} de ${cantidad} anomalía(s) de la tabla de precios, junto con cada anomalía. Esta acción no se puede deshacer. ¿Continuar?`,

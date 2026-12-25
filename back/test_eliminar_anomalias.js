@@ -163,6 +163,34 @@ async function caso(nombre, fn) {
         assert.ok(precios().includes('p-anomalo-3'))
     })
 
+    await caso("modo 'ambos' borra el precio anómalo, el de referencia y la anomalía", async () => {
+        const r = await eliminar({ ids: [1], modo: 'ambos' })
+        assert.strictEqual(r.json.stat, true, JSON.stringify(r.json))
+        assert.strictEqual(r.json.data.eliminados_precios, 2)
+        assert.strictEqual(r.json.data.eliminadas_anomalias, 1)
+        assert.ok(!precios().includes('p-anomalo-1'), 'el precio anómalo sigue en price')
+        assert.ok(!precios().includes('p-ref-1'), 'el precio de referencia sigue en price')
+        assert.ok(!anomalias().includes(1), 'la anomalía sigue en la tabla')
+        assert.ok(precios().includes('p-anomalo-2'), 'no debía tocar otras anomalías')
+    })
+
+    await caso("modo 'ambos' sin referencia: la anomalía y su precio se conservan", async () => {
+        const r = await eliminar({ ids: [3], modo: 'ambos' })
+        assert.strictEqual(r.json.stat, true, JSON.stringify(r.json))
+        assert.strictEqual(r.json.data.sin_precio_anterior, 1)
+        assert.strictEqual(r.json.data.eliminadas_anomalias, 0)
+        assert.ok(anomalias().includes(3))
+        assert.ok(precios().includes('p-anomalo-3'))
+    })
+
+    await caso("modo 'ambos' con precios ya inexistentes: limpia la fila igual", async () => {
+        const r = await eliminar({ ids: [4], modo: 'ambos' })
+        assert.strictEqual(r.json.stat, true, JSON.stringify(r.json))
+        assert.strictEqual(r.json.data.precios_ya_inexistentes, 2)
+        assert.strictEqual(r.json.data.eliminadas_anomalias, 1)
+        assert.ok(!anomalias().includes(4))
+    })
+
     await caso('varios ids: cada anomalía se borra con su precio', async () => {
         const r = await eliminar({ ids: [1, 2, 3], modo: 'actual' })
         assert.strictEqual(r.json.stat, true, JSON.stringify(r.json))
